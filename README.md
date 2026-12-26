@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 0.6.0
+./release use 0.7.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -62,3 +62,7 @@ Add `"commands": true` to preferences for «ремарк новый абзац»
 ## Optional history
 
 Set both `REMARK_RECALL=1` and `REMARK_HISTORY=5` on the engine to retain up to five recent results for five minutes each. The limit is capped at 20. Run `recall.py` through Python with `--copy 2` for the second newest or `--clear` to empty this buffer. This does not clear other programs, pending manual copy notifications or the system clipboard
+
+## Edit a selection
+
+With PyQt6 and wl-clipboard installed, select text in a Wayland client supporting primary selection, then run `python3 edit_selection.py` via a shortcut. Review the original and draft. Copying needs explicit confirmation and never types into an app. Default cleanup collapses repeated words and spaces before punctuation. Use `--model NAME` only with a trusted offline Ollama server on loopback port 11434 and a locally installed model, optionally with `--instruction '...'`. Configure the server itself for offline operation. No model is included. Only the local API contract is tested, not model quality

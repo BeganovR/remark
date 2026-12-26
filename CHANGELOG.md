@@ -1,3 +1,7 @@
+# 0.7.0
+
+Preview selection cleanup in Qt and optionally use an offline model via loopback
+
 # 0.6.0
 
 Add bounded in-memory history, numbered copy and explicit clearing
