@@ -26,6 +26,7 @@ class Session:
     def __init__(self, owner):
         self.done = threading.Event()
         self.owner = owner
+        self.preview = settings().get("preview") is True
         self.result = None
         self.audio = None
         self.language = owner._current_language_override
@@ -58,11 +59,19 @@ class Session:
             try:
                 self.result = self.owner.whisper_manager.transcribe_audio(
                     data, sample_rate=self.rate, language_override=self.language)
+                if self.preview and self.result and not self.done.is_set():
+                    from actions import recent
+                    recent.serve()
+                    if not self.done.is_set():
+                        recent.preview = self.result[-140:]
             except Exception:
                 return
 
     def stop(self):
         self.done.set()
+        if self.preview:
+            from actions import recent
+            recent.preview = ''
         if getattr(self.owner, "_early", None) is self:
             self.owner._early = None
 

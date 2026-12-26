@@ -32,10 +32,12 @@ class Replay:
         self.data = None
         self.timer = None
         self.server = None
+        self.preview = ""
 
     def clear(self):
         with self.lock:
             self.data = None
+            self.preview = ""
             if self.timer:
                 self.timer.cancel()
 
@@ -72,7 +74,11 @@ class Replay:
             with conn:
                 conn.settimeout(2)
                 try:
-                    if conn.recv(16) != b'replay':
+                    command = conn.recv(16)
+                    if command == b'preview':
+                        conn.sendall(self.preview[-140:].encode())
+                        continue
+                    if command != b'replay':
                         continue
                     self.expire()
                     with self.lock:
@@ -107,7 +113,6 @@ def replay(model):
         data = sock.makefile('rb').read(24*1024*1024)
     if len(data) < 8:
         raise SystemExit('No recent recording')
-    os.environ['HF_HUB_OFFLINE'] = '1'
     engine = onnx_asr.load_model(model, quantization='int8')
     text = engine.recognize(np.frombuffer(data[4:], dtype='<f4'), sample_rate=int.from_bytes(data[:4], 'big'))
     if text and subprocess.run(['zenity','--text-info','--title=Remark','--ok-label=Скопировать'],

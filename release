@@ -13,7 +13,7 @@ case ${1:-} in
     mkdir -p "$root/releases"
     test ! -e "$root/releases/$version" || { echo "Already built: $version" >&2; exit 1; }
     work=$(mktemp -d "$root/.build.XXXXXXXX")
-    cp -r "$up/bin" "$up/lib" panel edit_selection.py vocabulary.py VERSION "$work/"
+    cp -r "$up/bin" "$up/lib" panel preferences.py edit_selection.py vocabulary.py VERSION "$work/"
     if [[ -n ${REMARK_THEME_DIR:-} ]]; then python3 theme.py "$REMARK_THEME_DIR" "$work/panel"; fi
     ln -s "$up/config" "$up/share" "$work/"
     (cd "$work" && sha256sum -c "$src/upstream.sha256")

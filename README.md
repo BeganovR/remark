@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 1.5.0
+./release use 1.6.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -106,3 +106,7 @@ Set `early` to true in preferences for local ONNX only. After a quiet pause the 
 ## Cancel and retry
 
 Use `python3 lib/src/actions.py cancel` from the built directory in a recording-only shortcut. Avoid binding plain Escape globally. Optional `replay: true` retains one recording of up to 60 seconds in memory for 60 seconds or until the next successful recording start. Use the recognizer Python environment to run `lib/src/actions.py replay [cached-model]` for a local int8 ONNX preview. Only confirmation copies the text. Same-user processes can access the runtime socket while the sample is available
+
+## Settings
+
+Run `python3 preferences.py` to open a Zenity checklist. Optional preview shows partial text during pauses using a local user socket. Leave it off when sharing the screen. It does not replace the original recording panel

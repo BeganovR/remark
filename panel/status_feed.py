@@ -1,6 +1,7 @@
 """Read the native OSD protocol without claiming its PID or reading transcripts."""
 import ctypes
 import select
+import socket
 import json
 import math
 import os
@@ -78,6 +79,8 @@ def run(path, simulated=False):
     watch = IdleWatch(path)
     previous = None
     seen = set()
+    preview = ''
+    refresh = 0
     for i in range(145) if simulated else iter(int, 1):
         if simulated:
             phase = 'recording' if 7 <= i < 86 else 'processing' if 86 <= i < 118 else 'idle'
@@ -88,6 +91,20 @@ def run(path, simulated=False):
         if not simulated:
             watch.arm()
         frame = sample(path)
+        if frame['phase'] == 'recording':
+            if time.monotonic() >= refresh:
+                refresh = time.monotonic() + .25
+                try:
+                    with socket.socket(socket.AF_UNIX) as sock:
+                        sock.settimeout(.015)
+                        sock.connect(str(path/'remark-replay.sock'))
+                        sock.sendall(b'preview')
+                        preview = sock.recv(1024).decode()
+                except (OSError, UnicodeError):
+                    preview = ''
+            frame['preview'] = preview
+        else:
+            preview = ''
         seen.add(frame['phase'])
         if frame != previous:
             print(json.dumps(frame), flush=True)

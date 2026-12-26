@@ -1,3 +1,7 @@
+# 1.6.0
+
+Configure dictation and optional live previews from a local settings window
+
 # 1.5.0
 
 Cancel through the recording FIFO and retry short recordings in memory

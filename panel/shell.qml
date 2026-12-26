@@ -7,6 +7,7 @@ import Quickshell.Io
 
 ShellRoot {
     id: root
+    property string preview: ""
     property string phase: "idle"
     property real level: 0
     property var samples: []
@@ -57,6 +58,7 @@ ShellRoot {
             onRead: line => {
                 try {
                     const frame = JSON.parse(line);
+                    root.preview = frame.preview ?? "";
                     root.phase = frame.phase;
                     root.level = frame.level;
                     root.samples = frame.bars ?? [];
@@ -87,6 +89,34 @@ ShellRoot {
     }
 
     Timer { interval: 68; running: root.showing; repeat: true; onTriggered: root.tick++ }
+
+    PanelWindow {
+        visible: root.phase === "recording" && root.preview.length > 0
+        screen: panel.screen
+        anchors.bottom: true
+        margins.bottom: 144
+        implicitWidth: 420
+        implicitHeight: 40
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {}
+        Rectangle {
+            anchors.fill: parent
+            radius: 14
+            color: "#ed323235"
+            Text {
+                anchors.fill: parent
+                anchors.margins: 10
+                verticalAlignment: Text.AlignVCenter
+                textFormat: Text.PlainText
+                text: root.preview
+                color: "white"
+                elide: Text.ElideLeft
+            }
+        }
+    }
 
     PanelWindow {
         id: panel

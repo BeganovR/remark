@@ -29,3 +29,13 @@ class Actions(unittest.TestCase):
             r.keep([1]*61,1)
             self.assertFalse(r.data)
             r.clear()
+
+    def test_prefs(self):
+        from preferences import changed
+        origin = {'vocabulary': {'a':'b'}}
+        saved = changed(origin, 'commands|preview\n')
+        self.assertTrue(saved['early'])
+        self.assertFalse(saved['replay'])
+        self.assertEqual(saved['vocabulary'], origin['vocabulary'])
+        self.assertFalse(changed(saved, '')['commands'])
+        self.assertRaises(ValueError, changed, origin, 'other')
