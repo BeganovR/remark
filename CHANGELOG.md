@@ -1,3 +1,7 @@
+# 1.4.0
+
+Adjust spacing and sentence case in explicitly enabled accessible editors
+
 # 1.3.0
 
 Learn short vocabulary corrections with explicit confirmation and conflict checks

@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 1.3.0
+./release use 1.4.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -98,3 +98,7 @@ Set `early` to true in preferences for local ONNX only. After a quiet pause the 
 ## Learn one correction
 
 `python3 vocabulary.py --learn --apply` compares two phrases typed into the prompt, shows one short replacement and asks before saving. It does not monitor keystrokes or read other windows
+
+## Cursor context
+
+`context_apps` is an optional list of exact editor classes. With system Python, GI and AT-SPI available, the formatter requests one character before the caret to adjust spacing and capitalization. Empty by default. Literal profiles skip context. Unsupported fields, selections, password roles and timeouts fall back to ordinary text

@@ -1,7 +1,7 @@
 import json, os, re, subprocess, threading, time
 from pathlib import Path
 from recall import remember
-from formatting import format_text, settings
+from formatting import format_text, settings, field_tail, join_context
 
 def focused():
     try:
@@ -67,7 +67,12 @@ def _paste(injector, text, target):
     chord,_=injector._resolve_paste_chord(target)
     if chord is False:
         return False
-    text = format_text(text, target.get("class"), settings())
+    prefs = settings()
+    text = format_text(text, target.get("class"), prefs)
+    apps = prefs.get('apps', {})
+    if (prefs.get('context_apps') and isinstance(apps, dict) and
+            apps.get(target.get('class')) != 'literal' and matches(target)):
+        text = join_context(text, field_tail(target, prefs['context_apps']))
     if not text.strip():
         return False
     remember(text)

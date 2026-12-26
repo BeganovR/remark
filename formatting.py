@@ -59,3 +59,28 @@ def spoken(text, options):
     if options.get('corrections') is True:
         text = re.sub(r'(?i)\b(в|на|к)\s+\w+[,]?\s+ой[,]?\s+\1\s+(\w+)\b', r'\1 \2', text)
     return text
+
+
+def join_context(body, preceding):
+    if not body or not preceding or body[0].isspace():
+        return body
+    last = preceding[-1]
+    if last in '.!?\n' and body[0].islower():
+        body = body[0].upper() + body[1:]
+    if last.isspace() or last in '([{«/' or body[0] in '.,;:!?)]}»':
+        return body
+    return ' ' + body
+
+
+def field_tail(target, allowed):
+    """Use AT-SPI only for explicitly allowed text editors, never a password field."""
+    if not isinstance(allowed, list) or target.get('class') not in allowed:
+        return ''
+    import subprocess
+    import sys
+    try:
+        r = subprocess.run(['/usr/bin/python3', '-I', str(Path(__file__).with_name('cursor.py')),
+                            str(target['pid'])], timeout=.35, capture_output=True)
+        return r.stdout.decode() if r.returncode == 0 else ''
+    except (OSError, KeyError, UnicodeError, subprocess.SubprocessError):
+        return ''

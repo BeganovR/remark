@@ -31,3 +31,12 @@ class Format(unittest.TestCase):
         self.assertEqual(format_text('запусти гид и проверь статус', '', cfg), 'запусти Git и проверь статус')
         for original in ('Гид покажет путь', 'запусти гид по городу', 'запусти гид и послушай'):
             self.assertEqual(format_text(original, '', cfg), original)
+
+    def test_context(self):
+        from formatting import join_context, field_tail
+        self.assertEqual(join_context('привет', '.'), ' Привет')
+        self.assertEqual(join_context('да', 'а'), ' да')
+        self.assertEqual(join_context('да', ' '), 'да')
+        self.assertEqual(join_context('да', '('), 'да')
+        self.assertEqual(join_context('да', '\n'), 'Да')
+        self.assertEqual(field_tail({'class':'kitty'}, ['writer']), '')
