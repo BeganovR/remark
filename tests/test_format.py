@@ -29,6 +29,9 @@ class Format(unittest.TestCase):
     def test_technical(self):
         cfg = {'technical': True}
         self.assertEqual(format_text('запусти гид и проверь статус', '', cfg), 'запусти Git и проверь статус')
+        self.assertEqual(format_text('статус пулреквест', '', cfg), 'статус pull request')
+        self.assertEqual(format_text('пул реквестов', '', cfg), 'пул реквестов')
+        self.assertEqual(format_text('пулреквест', '', {}), 'пулреквест')
         for original in ('Гид покажет путь', 'запусти гид по городу', 'запусти гид и послушай'):
             self.assertEqual(format_text(original, '', cfg), original)
 

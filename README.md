@@ -1,6 +1,30 @@
-# Remark Linux
+# Remark Desktop
 
-Local Linux dictation in two modes: a standalone Qt editor and an optional Hyprland adapter for [hyprwhspr](https://github.com/goodroot/hyprwhspr). This project is independent of the macOS app
+[Download the latest release for macOS and Linux](https://github.com/Mentigen/remark-linux/releases/latest)
+
+| Platform | Download |
+| --- | --- |
+| macOS 14+ on Apple Silicon | `Remark-Desktop-…-macOS-arm64.zip` |
+| Arch / CachyOS x86_64 | `.pkg.tar.zst` |
+| Debian / Ubuntu x86_64 | `.deb` |
+| Fedora x86_64 | `.rpm` |
+
+Use the installer or archive, not its detached `.sig`. Both platforms use the same local Parakeet model, Qt editor and formatting rules. Personal settings and vocabulary stay on the device. This is an independent project, not the original macOS Remark
+
+## macOS
+
+Unzip, place `Remark Desktop.app` in Applications and open it. On first Record, confirm the one-time model download (about 640 MiB), then press Record again and grant microphone access. Stop, review and copy the result. Escape cancels recording in this editor. No global hotkey or automatic paste in the portable editor. The original Remark can stay installed
+
+The Apple Silicon bundle is ad hoc signed, not Apple-notarized. Gatekeeper may block it. Verify the archive signature against a trusted copy of `allowed_signers` or build from source. The release signature is separate from Apple signing
+
+To build on arm64 macOS in a Python 3.12 virtual environment:
+
+```sh
+python -m pip install 'onnx-asr[cpu,hub]==0.12.0' PyQt6==6.12.2 pyinstaller==6.22.3
+packaging/build-mac ../mac-output
+```
+
+## Linux
 
 ## Standalone editor
 
@@ -25,7 +49,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 2.0.0
+./release use 2.1.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```

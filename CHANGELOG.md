@@ -1,3 +1,7 @@
+# 2.1.0
+
+Ship an Apple Silicon app and Linux packages with a shared editor and offline recognition
+
 # 2.0.0
 
 Ship a standalone local Parakeet editor for Linux alongside the Hyprland integration

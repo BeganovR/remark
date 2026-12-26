@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $(uname -sm) == 'Darwin arm64' ]]
+out=${1:?provide an empty output directory}
+mkdir -p "$out"
+python -m PyInstaller --distpath "$out/dist" --workpath "$out/build" packaging/macos.spec
+app="$out/dist/Remark Desktop.app"
+codesign --verify --deep --strict "$app"
+ditto -c -k --keepParent "$app" "$out/Remark-Desktop-$(cat VERSION)-macOS-arm64.zip"
