@@ -6,16 +6,20 @@ src=$PWD
 root=${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux
 up=/usr/lib/hyprwhspr
 version=$(cat VERSION)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 case ${1:-} in
   build)
     (cd "$up" && sha256sum -c "$src/upstream.sha256")
     mkdir -p "$root/releases"
+    test ! -e "$root/releases/$version" || { echo "Already built: $version" >&2; exit 1; }
     work=$(mktemp -d "$root/.build.XXXXXXXX")
     cp -r "$up/bin" "$up/lib" panel edit_selection.py vocabulary.py VERSION "$work/"
+    if [[ -n ${REMARK_THEME_DIR:-} ]]; then python3 theme.py "$REMARK_THEME_DIR" "$work/panel"; fi
     ln -s "$up/config" "$up/share" "$work/"
+    (cd "$work" && sha256sum -c "$src/upstream.sha256")
     patch --batch --fuzz=0 -p1 -d "$work" < focus.patch
     cp guard.py recall.py formatting.py "$work/lib/src/"
-    python3 -m py_compile "$work/lib/main.py" "$work/lib/src/"{text_injector,guard}.py "$work/panel/status_feed.py"
+    python3 -m py_compile "$work/lib/main.py" "$work/lib/src/"{text_injector,guard,recall,formatting}.py "$work/panel/status_feed.py"
     mv -T "$work" "$root/releases/$version" ;;
   use)
     version=${2:?specify a built version}

@@ -1,3 +1,12 @@
+# 1.0.0
+
+Versioned Linux builds with private theme support, targeted paste, recovery, local editing and service rollback
+
+- Build against hyprwhspr 1.39.0-1 on Hyprland, with source checksums verified before and after copying
+- Keep personal themes, vocabulary, model weights and speech recordings outside release archives
+- Use `./switch 1.0.0` for an existing pair of user services, `./switch original` to restore the previous service commands
+- See README for the required upstream setup, privacy implications and limitations
+
 # 0.9.0
 
 Switch two running user services with rollback on restart failure and add optional technical wording corrections

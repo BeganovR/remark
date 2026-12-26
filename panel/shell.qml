@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "theme.js" as Theme
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -106,8 +107,17 @@ ShellRoot {
             id: capsule
             anchors.fill: parent
             radius: 16
-            color: "#323235"
-            border.color: "#49494b"
+            color: Theme.custom ? "transparent" : "#323235"
+            border.color: Theme.custom ? "transparent" : "#49494b"
+            Image {
+                anchors.fill: parent
+                source: Theme.custom ? "background.png" : ""
+                smooth: true
+            }
+            readonly property int n: Theme.profiles.length
+            readonly property int cycle: n > 1 ? root.tick % (2 * n - 2) : 0
+            readonly property var profile: n > 1 ? Theme.profiles[cycle < n ? cycle : 2 * n - 2 - cycle] : null
+            readonly property real peak: profile ? Math.max(...profile) - 6 : 1
             Image {
                 visible: root.phase !== 'mic_error'
                 x: 13; y: 12
@@ -142,13 +152,13 @@ ShellRoot {
                     width: 3.2
                     radius: width / 2
                     antialiasing: true
-                    opacity: (0.65 + 0.35 * capsule.strength) * ((index === 0 || index === 25) ? 0.62 : 1)
+                    opacity: (capsule.profile ? capsule.strength : 0.65 + 0.35 * capsule.strength) * ((index === 0 || index === 25) ? 0.62 : 1)
                     readonly property real u: index - 1.6 * Math.sin(root.tick * 0.055)
                     color: capsule.strength < 0.01 ? "#c6c6c6" : Qt.rgba((183 + 2.45 * Math.max(0, u-16))/255, (184 + 2.5 * Math.max(0, 16-u))/255, 0.93, 1)
                     readonly property real localLevel: root.samples[Math.floor(index / 2)] ?? root.level
                     readonly property real amplitude: root.voiceLevel === 0 ? 0 : Math.min(1, root.voiceLevel * 0.65 + Math.sqrt(localLevel) * 0.6)
-                    readonly property real shape: 0.3 + 0.7 * Math.pow(Math.sin(index * 0.39 - root.tick * 0.21), 2)
-                    height: 3 + (capsule.processing ? 10 * shape : 15 * amplitude * shape)
+                    readonly property real shape: capsule.profile ? Math.max(0, (capsule.profile[index] - 6) / capsule.peak) : 0.3 + 0.7 * Math.pow(Math.sin(index * 0.39 - root.tick * 0.21), 2)
+                    height: 3 + (capsule.processing ? (capsule.profile ? capsule.peak / 2 : 10) * shape : 15 * amplitude * shape)
                     Behavior on height { NumberAnimation { duration: 70; easing.type: Easing.OutQuad } }
                 }
             }

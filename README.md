@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 0.9.0
+./release use 1.0.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -65,7 +65,7 @@ Set both `REMARK_RECALL=1` and `REMARK_HISTORY=5` on the engine to retain up to 
 
 ## Edit a selection
 
-With PyQt6 and wl-clipboard installed, select text in a Wayland client supporting primary selection, then run `python3 edit_selection.py` via a shortcut. Review the original and draft. Copying needs explicit confirmation and never types into an app. Default cleanup collapses repeated words and spaces before punctuation. Use `--model NAME` only with a trusted offline Ollama server on loopback port 11434 and a locally installed model, optionally with `--instruction '...'`. Configure the server itself for offline operation. No model is included. Only the local API contract is tested, not model quality
+With PyQt6 and wl-clipboard installed, select text in a Wayland client supporting primary selection, then run `python3 edit_selection.py` via a shortcut. Review the original and draft. Copying needs explicit confirmation and never types into an app. Default cleanup collapses repeated words and spaces before punctuation. Use `--model NAME` only with a trusted offline Ollama server on loopback port 11434 and a locally installed model, optionally with `--instruction '...'`. Configure the server itself for offline operation. No model is included. Model quality depends on the selected offline model
 
 ## Translation and explicit dictionary exchange
 
@@ -75,6 +75,14 @@ With PyQt6 and wl-clipboard installed, select text in a Wayland client supportin
 
 ## Switching existing services
 
-On Linux, if both `hyprwhspr.service` and `remark-linux-panel.service` are already active under systemd user, run `./release build` once per version and `./switch 0.9.0` to activate a built version. Select an older build with the same command or run `./switch original` to remove only managed service overrides. Original restores the service commands, not the standalone `current` link or preferences. The switch refuses active recordings and attempts to restore prior overrides on restart failure. It checks service status, not speech quality. New installations can use the foreground instructions above
+On Linux, if both `hyprwhspr.service` and `remark-linux-panel.service` are already active under systemd user, run `./release build` once per version and `./switch 1.0.0` to activate a built version. Select an older build with the same command or run `./switch original` to remove only managed service overrides. Original restores the service commands, not the standalone `current` link or preferences. The switch refuses active recordings and attempts to restore prior overrides on restart failure. It checks service status, not speech quality. New installations can use the foreground instructions above
 
 Set `"technical": true` in preferences to repair a narrow set of Russian misrecognitions around spoken Git commands. It is not a global replacement
+
+## Local appearance
+
+Before building, optionally set `REMARK_THEME_DIR` to a trusted local directory with `background.png` (432 x 88 recommended) and optionally `profiles.json` (2 to 500 arrays of 26 numeric heights). Profiles assume the idle dots are part of the background. These assets stay in the local build. Leave the variable unset for the built-in procedural style
+
+## 1.0 compatibility
+
+This version targets the pinned upstream package and Hyprland setup above. ASR, model downloads, optional desktop shortcuts and the external CDMS client remain separate. Use the existing toggle binding. Before changing versions, stop dictation, keep the previous build and check your application settings. A successful service restart is not proof the destination accepted a paste
