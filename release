@@ -14,7 +14,7 @@ case ${1:-} in
     cp -r "$up/bin" "$up/lib" panel VERSION "$work/"
     ln -s "$up/config" "$up/share" "$work/"
     patch --batch --fuzz=0 -p1 -d "$work" < focus.patch
-    cp guard.py recall.py "$work/lib/src/"
+    cp guard.py recall.py formatting.py "$work/lib/src/"
     python3 -m py_compile "$work/lib/main.py" "$work/lib/src/"{text_injector,guard}.py "$work/panel/status_feed.py"
     mv -T "$work" "$root/releases/$version" ;;
   use)

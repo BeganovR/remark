@@ -1,6 +1,7 @@
 import json, os, re, subprocess, threading, time
 from pathlib import Path
 from recall import remember
+from formatting import format_text, settings
 
 def focused():
     try:
@@ -66,6 +67,7 @@ def _paste(injector, text, target):
     chord,_=injector._resolve_paste_chord(target)
     if chord is False:
         return False
+    text = format_text(text, target.get("class"), settings())
     remember(text)
     if not matches(target):
         return offer(text)

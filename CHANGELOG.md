@@ -1,3 +1,7 @@
+# 0.4.0
+
+Add private phrase replacements and per-app literal, chat and Russian prose settings
+
 # 0.3.0
 
 Measure the paste stage and optionally verify clipboard readiness instead of sleeping
