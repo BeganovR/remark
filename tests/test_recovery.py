@@ -32,3 +32,34 @@ class Recovery(unittest.TestCase):
             self.assertEqual(len(sample(root)['bars']), 13)
             os.utime(feed, (1, 1))
             self.assertEqual(sample(root)['level'], 0)
+
+    def test_limit_and_clear(self):
+        r = Recent(2)
+        for text in ['old', 'middle', 'new']:
+            r.add(text)
+        self.assertEqual([r.get(i) for i in range(3)], ['new', 'middle', None])
+        r.clear()
+        self.assertIsNone(r.get())
+
+    def test_socket(self):
+        import socket
+        import threading
+        import recall
+        with tempfile.TemporaryDirectory() as d, patch.object(recall, 'recent', Recent(2)), \
+                patch.object(recall.subprocess, 'run') as copy:
+            recall.recent.add('first')
+            recall.recent.add('second')
+            listener = socket.socket(socket.AF_UNIX)
+            listener.bind(d + '/test')
+            listener.listen(1)
+            thread = threading.Thread(target=recall.serve, args=(listener,), daemon=True)
+            thread.start()
+            for command, expected in [(b'2', b'ok'), (b'clear', b'ok'), (b'1', b'empty')]:
+                with socket.socket(socket.AF_UNIX) as client:
+                    client.settimeout(3)
+                    client.connect(d + '/test')
+                    client.sendall(command + b'\n')
+                    self.assertEqual(client.recv(16), expected)
+            copy.assert_called_once_with(['wl-copy'], input=b'first', check=True, timeout=3)
+            listener.close()
+            thread.join(2)

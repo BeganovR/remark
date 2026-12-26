@@ -1,3 +1,7 @@
+# 0.6.0
+
+Add bounded in-memory history, numbered copy and explicit clearing
+
 # 0.5.0
 
 Support opt-in spoken paragraph breaks, capitalization, sentence removal and simple corrections
