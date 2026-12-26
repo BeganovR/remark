@@ -72,7 +72,13 @@
                  return False
 --- a/lib/src/text_injector.py
 +++ b/lib/src/text_injector.py
-@@ -756,6 +756,8 @@
+@@ -86,4 +86,5 @@
+ WTYPE_KEY_NAMES = {
+     'space': 'space',
++    'insert': 'Insert',
+     'tab': 'Tab',
+     'enter': 'Return',
+@@ -756,6 +757,8 @@
              return False
  
 -    def _send_shortcut_hyprland(self, shortcut: str) -> bool:

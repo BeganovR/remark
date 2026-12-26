@@ -165,3 +165,8 @@ cd remark-linux-2.1.1
 ./release build
 ./switch 2.1.1
 ```
+
+
+## Kitty paste discovery (Hyprland adapter)
+
+Kitty users can rebind `paste_from_clipboard` or `kitten smart_paste.py` in the standard Kitty configuration. Remark asks Kitty to load its merged default configuration before each insertion. Reload Kitty itself after editing. Explicit per-application paste rules and global paste modes take priority. Unsupported keys, conditional bindings, custom profiles supplied only on the command line and temporary runtime remaps may require a manual rule. Other applications use their existing resolver

@@ -1,6 +1,7 @@
 import json, os, re, subprocess, threading, time
 from pathlib import Path
 from recall import remember
+from paste_keys import resolve
 from formatting import format_text, settings, field_tail, join_context
 
 def focused():
@@ -30,7 +31,7 @@ def matches(target):
 def offer(text):
     def run():
         try:
-            reply=subprocess.run(['notify-send','-a','Remark','-t','0','-A','copy=Скопировать','Не удалось вставить текст','Нажмите «Скопировать», затем Ctrl+V в нужном окне. В терминале используйте Ctrl+Shift+V'],capture_output=True,timeout=3600)
+            reply=subprocess.run(['notify-send','-a','Remark','-t','0','-A','copy=Скопировать','Не удалось вставить текст','Нажми «Скопировать», затем используй команду вставки в нужном окне'],capture_output=True,timeout=3600)
             if reply.stdout.strip()==b'copy':
                 subprocess.run(['wl-copy'],input=text.encode(),check=True,timeout=4)
                 subprocess.run(['notify-send','-a','Remark','Текст скопирован'],timeout=3)
@@ -64,7 +65,7 @@ def paste(injector, text, target):
 def _paste(injector, text, target):
     if not target:
         return offer(text)
-    chord,_=injector._resolve_paste_chord(target)
+    chord=resolve(injector, target)
     if chord is False:
         return False
     prefs = settings()
@@ -76,7 +77,7 @@ def _paste(injector, text, target):
     if not text.strip():
         return False
     remember(text)
-    if not matches(target):
+    if not chord or not matches(target):
         return offer(text)
     saved=injector._save_clipboard()
     if not matches(target) or not injector._copy_text_to_clipboard(text):

@@ -5,7 +5,7 @@ import guard
 
 class FocusTest(unittest.TestCase):
     def test_paste(self):
-        a = {'address': '0x123', 'pid': 12, 'class': 'kitty'}
+        a = {'address': '0x123', 'pid': 12, 'class': 'test-editor'}
         b = dict(a, address='0x124')
         for seq in ([b], [None], [dict(a, pid=44)], [a,b], [a,a,b], [a,a,a]):
             with self.subTest(seq=seq), patch.object(guard, 'focused', side_effect=seq), \

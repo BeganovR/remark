@@ -1,3 +1,7 @@
+# 2.2.1
+
+Resolve clipboard shortcuts from the current Kitty configuration and offer manual copy when no valid action is found
+
 # 2.2.0
 
 Move to Mentigen/remark, add opt-in hold dictation on Apple Silicon, a shared live meter, explicit profile exchange and signed Mac download checks
