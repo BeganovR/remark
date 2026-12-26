@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 1.6.0
+./release use 1.7.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -110,3 +110,7 @@ Use `python3 lib/src/actions.py cancel` from the built directory in a recording-
 ## Settings
 
 Run `python3 preferences.py` to open a Zenity checklist. Optional preview shows partial text during pauses using a local user socket. Leave it off when sharing the screen. It does not replace the original recording panel
+
+## Signed updates
+
+Run `./update` in a built release to check GitHub. Schedule `./update --apply` in a user timer for automatic same-major updates. The pinned OpenSSH signer verifies the version-specific archive before extraction. No downgrade or cross-major upgrade happens automatically. Keep `REMARK_THEME_DIR` set for local themes. Use `./switch 1.0.0` to return to a retained build, and pause the timer before a manual rollback

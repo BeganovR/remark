@@ -1,3 +1,7 @@
+# 1.7.0
+
+Verify signed same-major updates and preserve explicit service rollback
+
 # 1.6.0
 
 Configure dictation and optional live previews from a local settings window

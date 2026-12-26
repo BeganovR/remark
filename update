@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$(readlink -f "$0")")"
+base=https://github.com/Mentigen/remark-linux/releases
+fetch() { curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 90 --max-filesize 10485760 "$@"; }
+url=$(fetch -o /dev/null -w '%{url_effective}' "$base/latest")
+v=${url##*/v}
+[[ $url == "$base/tag/v$v" && $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+old=$(cat VERSION)
+[[ $old =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ $v != "$old" && $(printf '%s\n%s\n' "$old" "$v" |sort -V|tail -1) == "$v" ]] || exit 0
+echo "Available: $v"
+[[ ${1:-} == --apply ]] || exit 0
+[[ ${old%%.*} == "${v%%.*}" ]] || { echo 'Major update requires manual review'; exit 1; }
+d=$(mktemp -d)
+trap 'rm -rf -- "$d"' EXIT
+archive=remark-linux-$v.tar.gz
+for file in "$archive" "$archive.sig"; do fetch -o "$d/$file" "$base/download/v$v/$file"; done
+ssh-keygen -Y verify -f "$PWD/allowed_signers" -I release -n "remark-linux-$v" -s "$d/$archive.sig" < "$d/$archive"
+mkdir "$d/src"
+tar --no-same-owner --no-same-permissions -xzf "$d/$archive" -C "$d/src" --strip-components=1
+test "$(cat "$d/src/VERSION")" = "$v"
+root=${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux
+if [[ ! -d $root/releases/$v ]]; then "$d/src/release" build; fi
+"$d/src/switch" "$v"
