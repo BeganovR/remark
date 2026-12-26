@@ -1,23 +1,9 @@
-# Release history and scope
+# Remark: release gates
 
-See [CHANGELOG.md](CHANGELOG.md) for individual releases and [README.md](README.md) for setup and rollback
+1. Migration: ship a signed adapter that accepts both exact GitHub repository names, preserve package IDs, configuration paths and release signing namespaces. Verify the installed updater before renaming, compare GitHub repository IDs and check old links afterwards
+2. Background dictation: explicitly selected hold key, permission and conflict checks, bounded capture, visible level and no blind keystrokes. Fail closed on secure, unknown or changed fields. Keep a manual copy fallback
+3. Shared editor: common speech meter, explicit profile exchange with allowlisted text settings, conflict checks, no history, audio or credentials. Test dates, technical speech and silence on both systems
+4. Delivery: one tag for all platforms, pinned signatures, reject older versions and corrupt downloads. Keep original application and previous working build until a successful launch. macOS permission persistence and Gatekeeper require clean-machine tests
+5. Independence: keep the portable recorder usable without hyprwhspr. Retire the existing Hyprland adapter only after shortcut, focus, microphone failure, latency, idle load and rollback tests on hardware
 
-| Version | Scope |
-| --- | --- |
-| 0.1 | Window identity guard, manual copy, app icon and sound meter |
-| 0.2 | In-memory recall and microphone signal warnings |
-| 0.3 | Optional clipboard readiness check and paste timing |
-| 0.4 | Local vocabulary and per-app formatting |
-| 0.5 | Spoken edits within the current utterance |
-| 0.6 | Optional expiring history |
-| 0.7 | Local selection editing with preview |
-| 0.8 | Translation preview and explicit dictionary exchange |
-| 0.9 | Service switching with rollback on startup failure |
-| 1.0 | Separate private theme inputs and verified upstream builds |
-
-## Remaining validation
-
-- Compare last-word-to-paste latency on real microphones and multiple clipboard providers
-- Exercise physical suspend, wake and unplug events on more devices
-- Validate new upstream releases before changing the pinned checksums
-- Preserve the distinction between window identity and individual fields or tabs
+Report synthetic and hardware results separately. Never silently replace the existing Mac application or register a conflicting global shortcut

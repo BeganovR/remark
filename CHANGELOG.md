@@ -1,3 +1,7 @@
+# 2.1.1
+
+- Accept only the two known repository URLs during migration, retain signed Linux adapter archives and the installed data layout
+
 # 2.1.0
 
 Ship an Apple Silicon app and Linux packages with a shared editor and offline recognition

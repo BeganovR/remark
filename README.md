@@ -146,3 +146,18 @@ Run `python3 preferences.py` to open a Zenity checklist. Optional preview shows 
 ## Signed updates
 
 Run `./update` in a built release to check GitHub. Schedule `./update --apply` in a user timer for automatic same-major updates. The pinned OpenSSH signer verifies the version-specific archive before extraction. No downgrade or cross-major upgrade happens automatically. Keep `REMARK_THEME_DIR` set for local themes. Use `./switch 1.0.0` to return to a retained build, and pause the timer before a manual rollback
+
+## Repository migration
+
+The installed adapter up to 2.1.0 pins the old GitHub release URL. If you missed 2.1.1, download `remark-linux-2.1.1.tar.gz` and its `.sig` from the 2.1.1 release, then run in a new directory containing only those downloads. Use the existing trusted key, not a key downloaded alongside the archive. Keep your local `REMARK_THEME_DIR` set for a custom theme. Applies only to a pre-2.1.1 adapter, not package installations
+
+```bash
+set -eu
+root=${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux
+file=remark-linux-2.1.1.tar.gz
+ssh-keygen -Y verify -f "$root/current/allowed_signers" -I release -n remark-linux-2.1.1 -s "$file.sig" < "$file"
+tar -xzf "$file"
+cd remark-linux-2.1.1
+./release build
+./switch 2.1.1
+```

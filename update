@@ -3,8 +3,10 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$(readlink -f "$0")")"
 base=https://github.com/Mentigen/remark-linux/releases
+canonical=https://github.com/Mentigen/remark/releases
 fetch() { curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 90 --max-filesize 10485760 "$@"; }
 url=$(fetch -o /dev/null -w '%{url_effective}' "$base/latest")
+[[ $url != "$canonical/tag/v"* ]] || base=$canonical
 v=${url##*/v}
 [[ $url == "$base/tag/v$v" && $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 old=$(cat VERSION)
