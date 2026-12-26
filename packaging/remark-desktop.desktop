@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Remark
+Categories=AudioVideo;Audio;
+Exec=remark-desktop
+Icon=audio-input-microphone
+Terminal=false

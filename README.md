@@ -1,6 +1,14 @@
 # Remark Linux
 
-Unofficial Hyprland dictation panel and focus guard for [hyprwhspr](https://github.com/goodroot/hyprwhspr). Not the macOS app or its speech model
+Local Linux dictation in two modes: a standalone Qt editor and an optional Hyprland adapter for [hyprwhspr](https://github.com/goodroot/hyprwhspr). This project is independent of the macOS app
+
+## Standalone editor
+
+On x86_64 Linux with Python 3.11+, venv, PulseAudio utilities (or PipeWire with Pulse compatibility), Qt system libraries and Zenity, run `./install-desktop` from the extracted sources as a normal user. It creates a private environment, installs PyQt6 and ONNX ASR, and downloads the Parakeet TDT 0.6B v3 int8 model. Model and dependency licenses apply separately. For packaged installs, run `remark-desktop` after installing the package and confirm the first-run download. No root access is needed for model setup
+
+Open Remark from the launcher. Select a microphone, record up to five minutes, stop, review the text and click Copy. Escape cancels inside the editor. Select the system default to follow default device changes between recordings. No global keyboard hooks or automatic paste in this mode. `remark-desktop --wav FILE` accepts mono 16 kHz PCM16. Recognition runs offline. On GNOME and KDE the editor uses standard Qt interfaces; those desktops have not been independently tested
+
+## Hyprland adapter
 
 The panel shows the source app icon and microphone levels. Before pasting, the guard compares the window address, PID and class. If the target changed or disappeared, an actionable notification offers manual copy instead. Tabs and fields in the same window cannot be distinguished. Normal paste uses the system clipboard, so clipboard managers may retain text. Dismissing the notification discards the manual copy option
 
@@ -17,7 +25,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 1.7.0
+./release use 2.0.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```

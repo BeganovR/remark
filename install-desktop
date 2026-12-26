@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$(readlink -f "$0")")"
+base=${XDG_DATA_HOME:-$HOME/.local/share}/remark-desktop
+v=$(cat VERSION)
+command -v parecord >/dev/null
+command -v zenity >/dev/null
+mkdir -p "$base/$v" "$HOME/.local/bin" "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+cp standalone.py preferences.py formatting.py vocabulary.py "$base/$v/"
+python3 -m venv "$base/$v/venv"
+py=$base/$v/venv/bin/python
+"$py" -m pip install 'onnx-asr[cpu,hub]==0.12.0' 'PyQt6>=6.6,<7'
+"$py" "$base/$v/standalone.py" --download-model
+touch "$base/$v/.ready"
+if [ "${1:-}" = --package ]; then exit 0; fi
+cp packaging/remark-desktop "$HOME/.local/bin/remark-desktop"
+python3 - "$HOME/.local/bin/remark-desktop" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/remark-desktop.desktop" <<'PY2'
+from pathlib import Path
+import sys
+Path(sys.argv[2]).write_text(Path('packaging/remark-desktop.desktop').read_text().replace('Exec=remark-desktop', 'Exec="'+sys.argv[1]+'"'))
+PY2
+ln -sfn "$v" "$base/current"

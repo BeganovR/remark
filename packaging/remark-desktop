@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+path=${XDG_DATA_HOME:-$HOME/.local/share}/remark-desktop/current
+exec "$path/venv/bin/python" "$path/standalone.py" "$@"

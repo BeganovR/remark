@@ -1,3 +1,7 @@
+# 2.0.0
+
+Ship a standalone local Parakeet editor for Linux alongside the Hyprland integration
+
 # 1.7.0
 
 Verify signed same-major updates and preserve explicit service rollback

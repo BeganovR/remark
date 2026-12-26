@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+dir=/usr/share/remark-desktop
+path=${XDG_DATA_HOME:-$HOME/.local/share}/remark-desktop/$(cat "$dir/VERSION")
+if ! test -f "$path/.ready"; then
+    zenity --question --text='Установить зависимости и загрузить модель Parakeet в домашнюю папку?' || exit 0
+    "$dir/install-desktop" --package || { zenity --error --text='Не удалось установить зависимости или модель'; exit 1; }
+fi
+exec "$path/venv/bin/python" "$path/standalone.py" "$@"

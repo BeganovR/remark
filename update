@@ -12,7 +12,7 @@ old=$(cat VERSION)
 [[ $v != "$old" && $(printf '%s\n%s\n' "$old" "$v" |sort -V|tail -1) == "$v" ]] || exit 0
 echo "Available: $v"
 [[ ${1:-} == --apply ]] || exit 0
-[[ ${old%%.*} == "${v%%.*}" ]] || { echo 'Major update requires manual review'; exit 1; }
+[[ ${old%%.*} == "${v%%.*}" ]] || { echo 'Major update requires manual review'; exit 0; }
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT
 archive=remark-linux-$v.tar.gz
