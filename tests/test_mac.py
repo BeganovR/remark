@@ -35,3 +35,19 @@ class Audio(unittest.TestCase):
         mic.end()
         source.stop.assert_called_once()
         self.assertIsNone(mic.stream)
+
+    def test_conflict_cancels_pending_capture(self):
+        from mac_hold import Hold
+        hold = Hold.__new__(Hold)
+        hold.lib = Mock()
+        hold.win = Mock()
+        hold.combo = Mock()
+        hold.timer = Mock()
+        hold.combo.currentData.return_value = 0
+        hold.combo.setCurrentIndex.side_effect = lambda _: hold.change()
+        hold.lib.remark_status.return_value = -1
+        hold.active = True
+        hold.poll()
+        self.assertFalse(hold.active)
+        hold.win.abort.assert_called_once()
+        hold.lib.remark_insert.assert_not_called()

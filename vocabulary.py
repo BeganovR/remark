@@ -46,12 +46,18 @@ def write(path, data):
 
 
 def send(words, peer):
+    send_file(validate(words), peer, 'remark-vocabulary.json')
+
+
+def send_file(data, peer, name):
+    if name not in ("remark-profile.json", "remark-vocabulary.json"):
+        raise ValueError("Invalid export name")
     if not re.fullmatch('[a-zA-Z0-9][a-zA-Z0-9_.-]*', peer):
         raise ValueError('Expected a paired device alias')
     with tempfile.TemporaryDirectory() as d:
-        path = Path(d)/'remark-vocabulary.json'
-        write(path, validate(words))
-        subprocess.run(['cdms', 'cp', str(path), peer + ':' + path.name], check=True)
+        path = Path(d)/name
+        write(path, data)
+        subprocess.run(['cdms', 'cp', str(path), peer + ':' + path.name], check=True, timeout=30)
 
 
 def suggest(old, corrected):

@@ -1,3 +1,7 @@
+# 2.2.0
+
+Move to Mentigen/remark, add opt-in hold dictation on Apple Silicon, a shared live meter, explicit profile exchange and signed Mac download checks
+
 # 2.1.1
 
 - Accept only the two known repository URLs during migration, retain signed Linux adapter archives and the installed data layout

@@ -3,9 +3,11 @@ arch: amd64
 platform: linux
 version: ${VERSION}
 maintainer: Mentigen
-homepage: https://github.com/Mentigen/remark-linux
+homepage: https://github.com/Mentigen/remark
 description: Local Parakeet dictation with a Qt editor and microphone selector
 contents:
+  - src: ./portable.py
+    dst: /usr/share/remark-desktop/portable.py
   - src: ./standalone.py
     dst: /usr/share/remark-desktop/standalone.py
   - src: ./vocabulary.py

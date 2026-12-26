@@ -66,5 +66,7 @@ class Capture:
     def failed(self):
         self.end()
         self.window.buffer.clear()
+        if self.window.hold:
+            self.window.hold.clear()
         self.window.reset()
         self.window.status.setText('Нет доступа к микрофону или устройство отключено')

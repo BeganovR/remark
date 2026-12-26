@@ -5,6 +5,7 @@ import subprocess
 import sys
 import wave
 from pathlib import Path
+from portable import meter, import_profile, export_profile
 from formatting import format_text, settings
 
 MAC = sys.platform == 'darwin'
@@ -82,10 +83,23 @@ def desktop(test=None):
             finally:
                 self.raw = b''
 
+    class Download(QThread):
+        done = pyqtSignal(str)
+
+        def run(self):
+            try:
+                from mac_update import download
+                dest = download(self.folder)
+                self.done.emit('Загружено: ' + dest.name if dest else 'Установлена актуальная версия')
+            except (OSError, ValueError, subprocess.SubprocessError):
+                self.done.emit('Проверь сеть, подпись и наличие архива в папке')
+
     class Window(QWidget):
         def __init__(self):
             super().__init__()
-            self.setWindowTitle('Remark Desktop')
+            self.setWindowTitle('Remark')
+            self.overlay = meter(self)
+            self.hold = None
             self.mic = None
             if MAC:
                 from mac_audio import Capture
@@ -109,6 +123,15 @@ def desktop(test=None):
             box = QVBoxLayout(self)
             for w in (self.source,self.refresh,self.status,self.level,self.record,self.cancel,self.result,self.copy,self.options):
                 box.addWidget(w)
+            if MAC and Path(__file__).with_name('focus.dylib').exists():
+                from mac_hold import Hold
+                self.hold = Hold(self, box, model_cached)
+                self.download = Download(self)
+                self.download.done.connect(self.status.setText)
+                self.upgrade = QPushButton('Проверить и скачать обновление')
+                self.upgrade.clicked.connect(self.check_update)
+                self.download.finished.connect(lambda: self.upgrade.setEnabled(True))
+                box.addWidget(self.upgrade)
             self.buffer = bytearray()
             self.rec = QProcess(self)
             self.rec.readyReadStandardOutput.connect(self.collect)
@@ -129,6 +152,14 @@ def desktop(test=None):
             self.options.clicked.connect(self.configure)
             self.discard = self.requested = False
 
+        def check_update(self):
+            from PyQt6.QtWidgets import QFileDialog
+            folder = QFileDialog.getExistingDirectory(self, 'Папка для новой версии')
+            if folder:
+                self.upgrade.setEnabled(False)
+                self.download.folder = folder
+                self.download.start()
+
         def configure(self):
             from preferences import OPTIONS
             from vocabulary import load, save
@@ -144,6 +175,41 @@ def desktop(test=None):
                     box.setChecked(old.get(key, key == 'technical') is True)
                     checks[key] = box
                     layout.addWidget(box)
+                from PyQt6.QtWidgets import QFileDialog
+                from vocabulary import write
+                def transfer(receive):
+                    try:
+                        choose = QFileDialog.getOpenFileName if receive else QFileDialog.getSaveFileName
+                        name, _ = choose(dialog, 'Профиль Remark', '', 'JSON (*.json)')
+                        if not name:
+                            return
+                        if receive:
+                            merged = import_profile(old, load(Path(name)))
+                            if QMessageBox.question(dialog, 'Импорт', 'Применить параметры текста и объединить словари?') == QMessageBox.StandardButton.Yes:
+                                save(path, merged, old)
+                                dialog.reject()
+                        else:
+                            write(Path(name), export_profile(dict(old, **{k:b.isChecked() for k,b in checks.items()})))
+                    except (ValueError, OSError):
+                        QMessageBox.warning(dialog, 'Профиль', 'Проверь формат, конфликты словаря или выбери новое имя файла')
+                for receive, title in enumerate(('Экспорт настроек текста и словаря', 'Импорт профиля')):
+                    button = QPushButton(title)
+                    button.clicked.connect(lambda _, r=receive: transfer(r))
+                    layout.addWidget(button)
+                def send():
+                    from PyQt6.QtWidgets import QInputDialog
+                    from vocabulary import send_file
+                    peer, ok = QInputDialog.getText(dialog, 'CDMS', 'На какое устройство отправить словарь и настройки текста?')
+                    if ok and peer:
+                        try:
+                            profile = export_profile(dict(old, **{k:b.isChecked() for k,b in checks.items()}))
+                            send_file(profile, peer, 'remark-profile.json')
+                            QMessageBox.information(dialog, 'CDMS', 'Профиль отправлен')
+                        except (OSError, ValueError, subprocess.SubprocessError):
+                            QMessageBox.warning(dialog, 'CDMS', 'Проверь CDMS, имя устройства и права на приём файлов')
+                button = QPushButton('Отправить профиль через CDMS')
+                button.clicked.connect(send)
+                layout.addWidget(button)
                 flags = QDialogButtonBox.StandardButton
                 buttons = QDialogButtonBox(flags.Save | flags.Cancel)
                 buttons.accepted.connect(dialog.accept)
@@ -193,6 +259,9 @@ def desktop(test=None):
                 self.status.setText('Не удалось запустить parecord')
 
         def closeEvent(self, event):
+            if self.hold and self.download.isRunning():
+                event.ignore()
+                return
             if self.mic:
                 self.mic.end()
             if self.install.state() != QProcess.ProcessState.NotRunning:
@@ -208,6 +277,7 @@ def desktop(test=None):
             event.accept()
 
         def reset(self):
+            self.overlay.finish()
             self.record.setText('Запись')
             self.record.setEnabled(True)
             self.cancel.setEnabled(False)
@@ -223,6 +293,7 @@ def desktop(test=None):
             self.buffer.extend(block)
             if len(block) >= 2:
                 values = np.frombuffer(block[:len(block)//2*2],dtype='<i2').astype('float32')
+                self.overlay.feed(values)
                 self.level.setValue(min(100,int(np.sqrt(np.mean(values**2))/55)))
             if len(self.buffer) >= LIMIT and not self.requested:
                 self.stop()
@@ -246,6 +317,7 @@ def desktop(test=None):
             self.rec.start('parecord',args)
 
         def begin_recording(self):
+            self.overlay.start()
             self.buffer.clear()
             self.discard = self.requested = False
             self.cancel.setEnabled(True)
@@ -274,6 +346,8 @@ def desktop(test=None):
                 self.collect()
             self.reset()
             if self.discard or not self.requested or len(self.buffer)<3200:
+                if self.hold:
+                    self.hold.clear()
                 self.buffer.clear()
                 self.status.setText('Запись отменена' if self.discard else 'Нет сигнала, проверь микрофон')
                 return
@@ -284,6 +358,16 @@ def desktop(test=None):
             self.decode.start()
 
         def display(self, text, ok):
+            if self.hold and self.hold.active:
+                if self.hold.deliver(text):
+                    self.status.setText('Текст вставлен')
+                    return
+                self.showNormal()
+                self.raise_()
+                if text:
+                    self.result.setPlainText(text)
+                    self.status.setText('Не удалось вставить. Нажми «Скопировать» и вставь через ⌘V')
+                    return
             if text:
                 self.result.setPlainText(text)
             self.status.setText('Проверь текст перед копированием' if text else
@@ -292,6 +376,10 @@ def desktop(test=None):
     app = QApplication([sys.argv[0]])
     win = Window()
     win.show()
+    if os.getenv('REMARK_UI_CHECK') == '1':
+        assert not MAC or win.hold is not None
+        win.overlay.start()
+        QTimer.singleShot(400, app.quit)
     if test:
         test(app, win, QTimer)
     return app.exec()

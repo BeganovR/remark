@@ -1,6 +1,6 @@
-# Remark Desktop
+# Remark
 
-[Download the latest release for macOS and Linux](https://github.com/Mentigen/remark-linux/releases/latest)
+[Download the latest release for macOS and Linux](https://github.com/Mentigen/remark/releases/latest)
 
 | Platform | Download |
 | --- | --- |
@@ -13,7 +13,11 @@ Use the installer or archive, not its detached `.sig`. Both platforms use the sa
 
 ## macOS
 
-Unzip, place `Remark Desktop.app` in Applications and open it. On first Record, confirm the one-time model download (about 640 MiB), then press Record again and grant microphone access. Stop, review and copy the result. Escape cancels recording in this editor. No global hotkey or automatic paste in the portable editor. The original Remark can stay installed
+Unzip, place `Remark Desktop.app` in Applications and open it. On first Record, confirm the one-time model download (about 640 MiB), then press Record again and grant microphone access. Stop, review and copy the result. Escape cancels recording in this editor. The original Remark can stay installed. In the packaged app, choose Right Option or F8 for this session after testing Record. Grant Input Monitoring for key state and Accessibility for direct field insertion. Keep the editor open in the background. Right Option is disabled while the original Remark is running. Unsupported fields, changed focus or rejected insertions return text to the editor for manual copy. A session is limited to five minutes
+
+Use the update button to download a newer signed Mac archive to a folder you choose. This checks the signed manifest with the bundled release key, never replaces the running application and never bypasses Gatekeeper. Keep the previous app for rollback
+
+In the text settings, export or import a JSON profile with only the vocabulary and three text switches. CDMS transfer requires an explicit action and a paired peer, and does not apply the received file automatically
 
 The Apple Silicon bundle is ad hoc signed, not Apple-notarized. Gatekeeper may block it. Verify the archive signature against a trusted copy of `allowed_signers` or build from source. The release signature is separate from Apple signing
 

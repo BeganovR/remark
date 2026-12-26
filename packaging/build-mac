@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 [[ $(uname -sm) == 'Darwin arm64' ]]
 out=${1:?provide an empty output directory}
 mkdir -p "$out"
+swiftc -emit-library -target arm64-apple-macos14.0 packaging/Focus.swift -o "$out/focus.dylib"
+export REMARK_FOCUS="$(cd "$out" && pwd)/focus.dylib"
 python -m PyInstaller --distpath "$out/dist" --workpath "$out/build" packaging/macos.spec
 app="$out/dist/Remark Desktop.app"
 codesign --verify --deep --strict "$app"

@@ -12,7 +12,8 @@ class Vocabulary(unittest.TestCase):
                 vocab.merge({'a':'A'}, invalid)
 
     def test_transfer(self):
-        def inspect(command, check):
+        def inspect(command, check, timeout):
+            self.assertEqual(timeout, 30)
             self.assertEqual(command[:2], ['cdms','cp'])
             self.assertEqual(vocab.load(Path(command[2])), {'term':'replacement'})
             self.assertEqual(command[3], 'peer:remark-vocabulary.json')
