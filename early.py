@@ -68,6 +68,8 @@ class Session:
 
 
 def start(owner):
+    from actions import recent
+    recent.clear()
     if (settings().get('early') is True and
             owner.whisper_manager._current_backend_name() == 'onnx-asr'):
         session = Session(owner)
@@ -76,6 +78,8 @@ def start(owner):
 
 
 def finish(session, decode, audio, **kwargs):
+    from actions import retain
+    retain(audio, kwargs["sample_rate"])
     if session:
         session.stop()
         session.worker.join()

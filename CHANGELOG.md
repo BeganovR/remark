@@ -1,3 +1,7 @@
+# 1.5.0
+
+Cancel through the recording FIFO and retry short recordings in memory
+
 # 1.4.0
 
 Adjust spacing and sentence case in explicitly enabled accessible editors

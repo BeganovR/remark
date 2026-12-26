@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 1.4.0
+./release use 1.5.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -102,3 +102,7 @@ Set `early` to true in preferences for local ONNX only. After a quiet pause the 
 ## Cursor context
 
 `context_apps` is an optional list of exact editor classes. With system Python, GI and AT-SPI available, the formatter requests one character before the caret to adjust spacing and capitalization. Empty by default. Literal profiles skip context. Unsupported fields, selections, password roles and timeouts fall back to ordinary text
+
+## Cancel and retry
+
+Use `python3 lib/src/actions.py cancel` from the built directory in a recording-only shortcut. Avoid binding plain Escape globally. Optional `replay: true` retains one recording of up to 60 seconds in memory for 60 seconds or until the next successful recording start. Use the recognizer Python environment to run `lib/src/actions.py replay [cached-model]` for a local int8 ONNX preview. Only confirmation copies the text. Same-user processes can access the runtime socket while the sample is available
