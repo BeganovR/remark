@@ -63,3 +63,21 @@ class Recovery(unittest.TestCase):
             copy.assert_called_once_with(['wl-copy'], input=b'first', check=True, timeout=3)
             listener.close()
             thread.join(2)
+
+    @unittest.skipUnless(__import__('sys').platform == 'linux', 'inotify')
+    def test_idle_wake(self):
+        from panel.status_feed import IdleWatch
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            watch = IdleWatch(root)
+            watch.arm()
+            self.assertGreaterEqual(watch.fd, 0)
+            tmp = root / 'tmp'
+            tmp.write_text('recording')
+            tmp.replace(root/'visualizer_state')
+            start = time.monotonic()
+            watch.wait()
+            self.assertLess(time.monotonic() - start, .3)
+            self.assertEqual(sample(root)['phase'], 'recording')
+            watch.close()

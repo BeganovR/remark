@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 1.0.0
+./release use 1.1.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -86,3 +86,7 @@ Before building, optionally set `REMARK_THEME_DIR` to a trusted local directory 
 ## 1.0 compatibility
 
 This version targets the pinned upstream package and Hyprland setup above. ASR, model downloads, optional desktop shortcuts and the external CDMS client remain separate. Use the existing toggle binding. Before changing versions, stop dictation, keep the previous build and check your application settings. A successful service restart is not proof the destination accepted a paste
+
+## Idle operation
+
+On Linux the panel waits on filesystem events while idle, rechecking once a second. It still samples at 30 Hz during recording. Missing runtime directories use a short polling fallback. Optional external realtime servers are not required for local ONNX mode

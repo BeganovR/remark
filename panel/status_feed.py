@@ -1,4 +1,6 @@
 """Read the native OSD protocol without claiming its PID or reading transcripts."""
+import ctypes
+import select
 import json
 import math
 import os
@@ -45,7 +47,35 @@ def sample(path):
     return {"phase": state, "level": round(level, 6), "bars": bars}
 
 
+class IdleWatch:
+    """Block until a status file changes; retry lost watches after suspend."""
+    def __init__(self, path):
+        self.path = path
+        self.fd = -1
+        self.lib = ctypes.CDLL(None)
+
+    def close(self):
+        if self.fd >= 0:
+            os.close(self.fd)
+            self.fd = -1
+
+    def arm(self):
+        if self.fd < 0 and sys.platform == 'linux':
+            self.fd = self.lib.inotify_init1(os.O_CLOEXEC | os.O_NONBLOCK)
+            # CLOSE_WRITE, MOVED_TO, CREATE, DELETE, DELETE_SELF, MOVE_SELF
+            if self.fd >= 0 and self.lib.inotify_add_watch(
+                    self.fd, os.fsencode(self.path), 0x0f88) < 0:
+                self.close()
+
+    def wait(self):
+        if self.fd < 0:
+            time.sleep(.1)
+        elif select.select([self.fd], [], [], 1)[0]:
+            self.close()
+
+
 def run(path, simulated=False):
+    watch = IdleWatch(path)
     previous = None
     seen = set()
     for i in range(145) if simulated else iter(int, 1):
@@ -55,12 +85,17 @@ def run(path, simulated=False):
             (path / 'recording_status').write_text('true' if phase == 'recording' else 'false')
             rms = 0.0 if i < 29 or i >= 68 else min(0.70, (i - 29) * 0.025)
             (path / 'mic_osd_level_feed').write_text(' '.join([f'{rms:.6f}', *(f'{rms*(.055+.045*math.sin(j*.5+i*.35)):.6f}' for j in range(32))]))
+        if not simulated:
+            watch.arm()
         frame = sample(path)
         seen.add(frame['phase'])
         if frame != previous:
             print(json.dumps(frame), flush=True)
             previous = frame
-        time.sleep(1/30)
+        if not simulated and frame['phase'] == 'idle':
+            watch.wait()
+        else:
+            time.sleep(1/30)
     assert seen == {'recording', 'processing', 'idle'}
 
 

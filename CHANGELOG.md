@@ -1,3 +1,7 @@
+# 1.1.0
+
+Wait for filesystem events when idle instead of polling the audio meter 30 times per second
+
 # 1.0.0
 
 Versioned Linux builds with private theme support, targeted paste, recovery, local editing and service rollback
