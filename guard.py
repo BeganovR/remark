@@ -38,7 +38,29 @@ def offer(text):
     threading.Thread(target=run,daemon=True).start()
     return False
 
-def paste(injector,text,target):
+def clipboard_ready(injector, text):
+    if os.getenv('REMARK_FAST_PASTE') != '1':
+        time.sleep(.15)
+        return True
+    deadline = time.monotonic() + .15
+    while True:
+        if injector._save_clipboard() == text.encode():
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(.01)
+
+
+def paste(injector, text, target):
+    start = time.monotonic()
+    try:
+        return _paste(injector, text, target)
+    finally:
+        if os.getenv('REMARK_TIMING') == '1':
+            print(f'[Remark] paste_ms={(time.monotonic()-start)*1000:.1f}', flush=True)
+
+
+def _paste(injector, text, target):
     if not target:
         return offer(text)
     chord,_=injector._resolve_paste_chord(target)
@@ -52,8 +74,7 @@ def paste(injector,text,target):
         return offer(text)
     pasted=False
     try:
-        time.sleep(.15)
-        if matches(target):
+        if clipboard_ready(injector, text) and matches(target):
             pasted=injector._send_shortcut_hyprland(chord,target['address'])
     finally:
         injector._restore_clipboard(saved,injected=text.encode(),delay=5 if pasted else 0)

@@ -1,3 +1,7 @@
+# 0.3.0
+
+Measure the paste stage and optionally verify clipboard readiness instead of sleeping
+
 # 0.2.0
 
 Show zero-volume alerts and allow optional five-minute in-memory recall

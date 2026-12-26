@@ -30,3 +30,12 @@ class FocusTest(unittest.TestCase):
                 self.assertNotIn('test phrase', str(run.call_args_list[0]))
                 if action:
                     self.assertEqual(run.call_args_list[1].kwargs['input'], b'test phrase')
+
+    @patch.dict('os.environ', REMARK_FAST_PASTE='1')
+    def test_readback(self):
+        m = MagicMock()
+        m._save_clipboard.side_effect = [None, b'hello']
+        self.assertTrue(guard.clipboard_ready(m, 'hello'))
+        m._save_clipboard.side_effect = None
+        m._save_clipboard.return_value = b'something else'
+        self.assertFalse(guard.clipboard_ready(m, 'hello'))

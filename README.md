@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 0.2.0
+./release use 0.3.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -39,3 +39,7 @@ To upgrade, stop both processes, build the new tag, select its version with `./r
 ## Recovery
 
 The engine retains upstream device reconnect and resume handling. A fresh zero-volume signal displays a warning for five seconds. For optional recall, start the engine with `REMARK_RECALL=1`. Bind `python3 ~/.local/share/remark-linux/current/lib/src/recall.py` to a free shortcut to copy the last eligible result within five minutes. Adjust the prefix for custom XDG_DATA_HOME. The recall buffer lives in the engine process, not on disk. Any process of the same desktop user can request a copy. This does not disable upstream history or clipboard managers
+
+## Timing
+
+Set `REMARK_TIMING=1` for the duration of the paste stage only, with no text in timing output. `REMARK_FAST_PASTE=1` replaces the fixed wait with clipboard readback. A mismatch after the wait budget triggers manual copy instead. Leave this off with unreliable clipboard providers. `python3 bench.py` simulates an 18 ms clipboard delay, not speech recognition or a desktop benchmark
