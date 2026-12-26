@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 0.8.0
+./release use 0.9.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -72,3 +72,9 @@ With PyQt6 and wl-clipboard installed, select text in a Wayland client supportin
 `python3 edit_selection.py --model NAME --translate English` previews a translation of the selected text using the same offline setup. It does not automatically translate all speech
 
 `python3 vocabulary.py --send PEER` previews the number of terms. Add `--apply` only for a trusted paired CDMS device with file reception enabled. Only vocabulary is sent as `remark-vocabulary.json`. On the recipient inspect this file, then run `python3 vocabulary.py --merge PATH` and repeat with `--apply` to import. Existing conflicting terms abort the merge. Save or move `preferences.json.bak` before another import. This exchanges the public app's preferences, not the native macOS app database. Tests mock transport and model output
+
+## Switching existing services
+
+On Linux, if both `hyprwhspr.service` and `remark-linux-panel.service` are already active under systemd user, run `./release build` once per version and `./switch 0.9.0` to activate a built version. Select an older build with the same command or run `./switch original` to remove only managed service overrides. Original restores the service commands, not the standalone `current` link or preferences. The switch refuses active recordings and attempts to restore prior overrides on restart failure. It checks service status, not speech quality. New installations can use the foreground instructions above
+
+Set `"technical": true` in preferences to repair a narrow set of Russian misrecognitions around spoken Git commands. It is not a global replacement

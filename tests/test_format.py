@@ -25,3 +25,9 @@ class Format(unittest.TestCase):
         raw = 'Оставить. Убрать. Ремарк, удали последнее предложение. Дальше'
         self.assertEqual(format_text(raw, '', cfg), 'Оставить. Дальше')
         self.assertEqual(format_text('ой как хорошо', '', cfg), 'ой как хорошо')
+
+    def test_technical(self):
+        cfg = {'technical': True}
+        self.assertEqual(format_text('запусти гид и проверь статус', '', cfg), 'запусти Git и проверь статус')
+        for original in ('Гид покажет путь', 'запусти гид по городу', 'запусти гид и послушай'):
+            self.assertEqual(format_text(original, '', cfg), original)

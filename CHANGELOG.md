@@ -1,3 +1,7 @@
+# 0.9.0
+
+Switch two running user services with rollback on restart failure and add optional technical wording corrections
+
 # 0.8.0
 
 Preview offline translations and explicitly exchange dictionaries between paired CDMS devices

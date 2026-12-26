@@ -19,6 +19,8 @@ def format_text(text, app, options):
     mode = apps.get(app) if isinstance(apps, dict) else None
     if mode == 'literal':
         return text
+    if options.get('technical') is True:
+        text = re.sub(r'(?i)\b(запусти|запустить) +гид(?= +(?:и +(?:проверь|открой)|status|pull|push|fetch|diff|log)\b)', r'\1 Git', text)
     text = spoken(text, options)
     vocab = options.get('vocabulary')
     if isinstance(vocab, dict):
