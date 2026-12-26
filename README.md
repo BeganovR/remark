@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 0.1.0
+./release use 0.2.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -35,3 +35,7 @@ qs -n -p "${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux/current/panel/shell.
 ```
 
 To upgrade, stop both processes, build the new tag, select its version with `./release use X.Y.Z`, then start both processes again. To roll back, stop both processes, run `./release use 0.1.0` and start both again. Keep older builds. Switching versions does not restore backend packages, settings or vocabulary. To return to the original installation, stop the trial and restart the original services
+
+## Recovery
+
+The engine retains upstream device reconnect and resume handling. A fresh zero-volume signal displays a warning for five seconds. For optional recall, start the engine with `REMARK_RECALL=1`. Bind `python3 ~/.local/share/remark-linux/current/lib/src/recall.py` to a free shortcut to copy the last eligible result within five minutes. Adjust the prefix for custom XDG_DATA_HOME. The recall buffer lives in the engine process, not on disk. Any process of the same desktop user can request a copy. This does not disable upstream history or clipboard managers

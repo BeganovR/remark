@@ -1,5 +1,6 @@
 import json, os, re, subprocess, threading, time
 from pathlib import Path
+from recall import remember
 
 def focused():
     try:
@@ -43,6 +44,7 @@ def paste(injector,text,target):
     chord,_=injector._resolve_paste_chord(target)
     if chord is False:
         return False
+    remember(text)
     if not matches(target):
         return offer(text)
     saved=injector._save_clipboard()

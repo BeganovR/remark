@@ -1,0 +1,84 @@
+"""Optional short-lived recall. No transcripts in files, arguments or notifications."""
+from collections import deque
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+
+def endpoint():
+    return str(Path(os.environ['XDG_RUNTIME_DIR']) / 'hyprwhspr' / 'remark-recall.sock')
+
+
+class Recent:
+    def __init__(self, limit=1, ttl=300):
+        self.items = deque(maxlen=limit)
+        self.ttl = ttl
+        self.lock = threading.Lock()
+
+    def add(self, text):
+        with self.lock:
+            self.items.appendleft((time.monotonic() + self.ttl, text))
+
+    def get(self, index=0):
+        with self.lock:
+            while self.items and self.items[-1][0] <= time.monotonic():
+                self.items.pop()
+            return self.items[index][1] if 0 <= index < len(self.items) else None
+
+
+recent = Recent()
+started = threading.Lock()
+
+
+def serve(server):
+    server.settimeout(1)
+    while True:
+        recent.get()
+        try:
+            client, _ = server.accept()
+        except socket.timeout:
+            continue
+        with client:
+            client.settimeout(1)
+            try:
+                command = client.recv(32)
+                text = recent.get() if command == b'copy' else None
+                if text:
+                    subprocess.run(['wl-copy'], input=text.encode(), check=True, timeout=3)
+                client.sendall(b'ok' if text else b'empty')
+            except (OSError, subprocess.SubprocessError):
+                continue
+
+
+def remember(text):
+    if os.getenv('REMARK_RECALL') != '1':
+        return
+    if started.acquire(blocking=False):
+        try:
+            server = socket.socket(socket.AF_UNIX)
+            path = Path(endpoint())
+            path.unlink(missing_ok=True)
+            server.bind(str(path))
+            path.chmod(0o600)
+            server.listen(2)
+            threading.Thread(target=serve, args=(server,), daemon=True).start()
+        except OSError:
+            started.release()
+            return
+    recent.add(text)
+
+
+if __name__ == '__main__':
+    try:
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(5)
+            client.connect(endpoint())
+            client.sendall(b'copy')
+            if client.recv(16) != b'ok':
+                sys.exit('No recent result')
+    except OSError:
+        sys.exit('Recall unavailable')

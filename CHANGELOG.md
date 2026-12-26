@@ -1,3 +1,7 @@
+# 0.2.0
+
+Show zero-volume alerts and allow optional five-minute in-memory recall
+
 # 0.1.0
 
 - Hyprland target snapshot shared by the icon and the paste guard

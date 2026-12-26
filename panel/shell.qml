@@ -109,6 +109,7 @@ ShellRoot {
             color: "#323235"
             border.color: "#49494b"
             Image {
+                visible: root.phase !== 'mic_error'
                 x: 13; y: 12
                 width: 20; height: 20
                 sourceSize: Qt.size(48, 48)
@@ -125,8 +126,15 @@ ShellRoot {
             readonly property bool processing: root.phase === 'processing'
             property real strength: processing ? 1 : Math.min(1, root.voiceLevel * 5)
             Behavior on strength { NumberAnimation { duration: 95 } }
+            Text {
+                visible: root.phase === 'mic_error'
+                anchors.centerIn: parent
+                text: 'Нет сигнала микрофона'
+                color: '#ffb8ae'
+                font.pixelSize: 13
+            }
             Repeater {
-                model: 26
+                model: root.phase === 'mic_error' ? 0 : 26
                 delegate: Rectangle {
                     required property int index
                     x: 50 + index * 5.7

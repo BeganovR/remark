@@ -19,6 +19,12 @@ def sample(path):
     state = read(path / 'visualizer_state')
     if state not in ('recording', 'processing'):
         state = 'recording' if read(path / 'recording_status').lower() == 'true' else 'idle'
+    if state == 'idle':
+        try:
+            if 0 <= time.time() - (path / '.mic_zero_volume').stat().st_mtime < 5:
+                state = 'mic_error'
+        except OSError:
+            pass
     level = 0.
     bars = []
     if state == "recording":
@@ -58,10 +64,11 @@ def run(path, simulated=False):
     assert seen == {'recording', 'processing', 'idle'}
 
 
-if sys.argv[1:] == ['--simulate']:
-    with tempfile.TemporaryDirectory(prefix='remark-status-') as temp:
-        run(Path(temp), True)
-elif not sys.argv[1:]:
-    run(Path(os.environ['XDG_RUNTIME_DIR']) / 'hyprwhspr')
-else:
-    raise SystemExit('usage: status_feed.py [--simulate]')
+if __name__ == '__main__':
+    if sys.argv[1:] == ['--simulate']:
+        with tempfile.TemporaryDirectory(prefix='remark-status-') as temp:
+            run(Path(temp), True)
+    elif not sys.argv[1:]:
+        run(Path(os.environ['XDG_RUNTIME_DIR']) / 'hyprwhspr')
+    else:
+        raise SystemExit('usage: status_feed.py [--simulate]')
