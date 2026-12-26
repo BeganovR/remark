@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 0.4.0
+./release use 0.5.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -54,3 +54,7 @@ Optional `~/.config/remark-linux/preferences.json` (or under XDG_CONFIG_HOME), r
   "apps": {"kitty": "literal", "org.telegram.desktop": "chat", "writer": "prose"}
 }
 ```
+
+## Spoken edits
+
+Add `"commands": true` to preferences for «ремарк новый абзац», «ремарк с большой буквы слово» or «ремарк удали последнее предложение». The last command removes only the preceding sentence from the current utterance, never existing document text. Set `"corrections": true` separately to collapse a repeated preposition pattern such as «в пятницу, ой, в четверг». Disable both for verbatim dictation. Avoid command mode for shells. Undo inserted text using the target editor's undo function

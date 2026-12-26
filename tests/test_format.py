@@ -15,3 +15,13 @@ class Format(unittest.TestCase):
         self.assertEqual(format_text('Можно. ', 'chat', cfg), 'Можно ')
         self.assertEqual(format_text('Нет...', 'chat', cfg), 'Нет...')
         self.assertEqual(format_text('test --flag', '', {}), 'test --flag')
+
+    def test_commands(self):
+        cfg = {'commands': True, 'corrections': True, 'apps': {'term': 'literal'}}
+        raw = 'Встреча в пятницу, ой, в четверг ремарк новый абзац ремарк с большой буквы спасибо'
+        self.assertEqual(format_text(raw, '', cfg), 'Встреча в четверг\n\nСпасибо')
+        for app, opts in [('term',cfg), ('',{})]:
+            self.assertEqual(format_text(raw, app, opts), raw)
+        raw = 'Оставить. Убрать. Ремарк, удали последнее предложение. Дальше'
+        self.assertEqual(format_text(raw, '', cfg), 'Оставить. Дальше')
+        self.assertEqual(format_text('ой как хорошо', '', cfg), 'ой как хорошо')

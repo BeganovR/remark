@@ -68,6 +68,8 @@ def _paste(injector, text, target):
     if chord is False:
         return False
     text = format_text(text, target.get("class"), settings())
+    if not text.strip():
+        return False
     remember(text)
     if not matches(target):
         return offer(text)

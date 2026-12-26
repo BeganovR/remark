@@ -1,3 +1,7 @@
+# 0.5.0
+
+Support opt-in spoken paragraph breaks, capitalization, sentence removal and simple corrections
+
 # 0.4.0
 
 Add private phrase replacements and per-app literal, chat and Russian prose settings

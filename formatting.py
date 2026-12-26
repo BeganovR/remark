@@ -19,6 +19,7 @@ def format_text(text, app, options):
     mode = apps.get(app) if isinstance(apps, dict) else None
     if mode == 'literal':
         return text
+    text = spoken(text, options)
     vocab = options.get('vocabulary')
     if isinstance(vocab, dict):
         terms = {k.lower(): v for k, v in vocab.items()
@@ -41,3 +42,18 @@ def format_text(text, app, options):
         if body[-1].isalnum():
             body += '?' if re.match(r'(?i)^(когда|где|почему|зачем|кто|сколько)\b', body) else '.'
     return body + suffix
+
+
+def spoken(text, options):
+    if options.get('commands') is True:
+        text = re.sub(r'(?i)\bремарк[,]?\s+с большой буквы\s+(\w)',
+                      lambda m: m[1].upper(), text)
+        text = re.sub(r'(?i)[ \t]*\bремарк[,]?\s+новый абзац\b[.,]?[ \t]*', '\n\n', text)
+        pieces = re.split(r'(?i)\bремарк[,]?\s+удали последнее предложение\b[.,]?', text)
+        text = pieces[0]
+        for rest in pieces[1:]:
+            previous = re.split(r'(?<=[.!?])\s+', text.rstrip())[:-1]
+            text = ' '.join(previous + [rest.lstrip()]).lstrip()
+    if options.get('corrections') is True:
+        text = re.sub(r'(?i)\b(в|на|к)\s+\w+[,]?\s+ой[,]?\s+\1\s+(\w+)\b', r'\1 \2', text)
+    return text
