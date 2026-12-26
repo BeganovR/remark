@@ -20,3 +20,10 @@ class Vocabulary(unittest.TestCase):
             vocab.send({'term':'replacement'}, 'peer')
             with self.assertRaises(ValueError):
                 vocab.send({}, '--option')
+
+class Correction(unittest.TestCase):
+    def test_confirm_single_change(self):
+        from vocabulary import suggest
+        self.assertEqual(suggest('Делаю пул реквест.', 'Делаю pull request.'), {'пул реквест':'pull request'})
+        for a,b in [('1','2'), ('начало','начало конец'), ('a b c','d b e')]:
+            self.assertFalse(suggest(a,b))

@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 1.2.0
+./release use 1.3.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -94,3 +94,7 @@ On Linux the panel waits on filesystem events while idle, rechecking once a seco
 ## Early recognition
 
 Set `early` to true in preferences for local ONNX only. After a quiet pause the same recognizer processes a snapshot in memory. A changed prefix or resumed speech triggers a full decode. This is speculative decoding, not token streaming. It may add CPU time during long pauses. Default off
+
+## Learn one correction
+
+`python3 vocabulary.py --learn --apply` compares two phrases typed into the prompt, shows one short replacement and asks before saving. It does not monitor keystrokes or read other windows

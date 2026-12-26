@@ -1,3 +1,7 @@
+# 1.3.0
+
+Learn short vocabulary corrections with explicit confirmation and conflict checks
+
 # 1.2.0
 
 Start optional ONNX decoding during quiet pauses and invalidate on resumed speech

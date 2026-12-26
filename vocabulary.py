@@ -54,10 +54,45 @@ def send(words, peer):
         subprocess.run(['cdms', 'cp', str(path), peer + ':' + path.name], check=True)
 
 
+def suggest(old, corrected):
+    from difflib import SequenceMatcher
+    before, after = old.split(), corrected.split()
+    if max(len(before), len(after)) > 150:
+        return {}
+    changes = [r for r in SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
+               if r[0] != 'equal']
+    if len(changes) != 1:
+        return {}
+    op, a, b, x, y = changes[0]
+    if op != 'replace' or max(b-a, y-x) > 4:
+        return {}
+    pair = [' '.join(t).strip('.,!?;:') for t in (before[a:b], after[x:y])]
+    if pair[0] == pair[1] or not all(v and any(c.isalpha() for c in v) for v in pair):
+        return {}
+    return validate({pair[0]: pair[1]})
+
+
+def save(path, data, original):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as d:
+        tmp = Path(d)/'preferences.json'
+        write(tmp, data)
+        load(tmp)
+        if (load(path) if path.exists() else {}) != original:
+            raise ValueError('Preferences changed, reopen settings')
+        if path.exists():
+            backup = path.with_suffix('.json.bak')
+            copy = Path(d)/'backup'
+            write(copy, original)
+            copy.replace(backup)
+        tmp.replace(path)
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument('--learn', action='store_true')
     group.add_argument('--send', metavar='PEER')
     group.add_argument('--merge', type=Path)
     parser.add_argument('--apply', action='store_true')
@@ -70,18 +105,21 @@ def main():
         if args.apply and words:
             send(words, args.send)
         return
-    result = merge(words, load(args.merge))
+    if args.learn:
+        old = input('Before: ')
+        corrected = input('After: ')
+        incoming = suggest(old, corrected)
+        if not incoming:
+            raise SystemExit('Expected one short correction')
+        print(incoming)
+        if not args.apply or input('Save? [y/N] ') != 'y':
+            return
+    else:
+        incoming = load(args.merge)
+    result = merge(words, incoming)
     print(f'{len(result)-len(words)} new terms')
     if args.apply and result != words:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=path.parent) as d:
-            tmp = Path(d)/'preferences.json'
-            write(tmp, dict(data, vocabulary=result))
-            load(tmp)
-            if path.exists():
-                backup = path.with_suffix('.json.bak')
-                write(backup, data)
-            tmp.replace(path)
+        save(path, dict(data, vocabulary=result), data)
 
 
 if __name__ == '__main__':
