@@ -1,0 +1,87 @@
+--- a/lib/main.py
++++ b/lib/main.py
+@@ -1028,4 +1028,6 @@
+             else:
+                 blocked = None
++                import guard
++                self._remark_target = guard.capture()
+                 # Set flag immediately to prevent duplicate starts
+                 self.is_recording = True
+@@ -1316,4 +1318,5 @@
+             if not self.is_recording:
+                 return
++            target = getattr(self, "_remark_target", None)
+             self.is_recording = False
+ 
+@@ -1372,5 +1375,5 @@
+                 # Valid audio data - process it
+                 self.audio_manager.play_stop_sound()
+-                self._process_audio(audio_data)
++                self._process_audio(audio_data, target)
+                 
+             # Clear language override after transcription completes
+@@ -1393,5 +1396,5 @@
+                 pass  # Best effort cleanup
+ 
+-    def _process_audio(self, audio_data):
++    def _process_audio(self, audio_data, target=None):
+         """Process captured audio through Whisper"""
+         if self.is_processing:
+@@ -1426,5 +1429,5 @@
+ 
+                 # Inject text
+-                self._inject_text(self.current_transcription)
++                self._inject_text(self.current_transcription, target)
+                 success = True
+             else:
+@@ -1441,5 +1444,5 @@
+             self._show_result_and_hide(success)
+ 
+-    def _inject_text(self, text):
++    def _inject_text(self, text, target=None):
+         """Inject transcribed text into active application"""
+ 
+@@ -1450,5 +1453,5 @@
+ 
+         try:
+-            if not self.text_injector.inject_text(text):
++            if not self.text_injector.inject_text(text, target):
+                 print(f"[ERROR] Text injection failed ({len(text)} chars)", flush=True)
+                 return False
+--- a/lib/src/text_injector.py
++++ b/lib/src/text_injector.py
+@@ -756,6 +756,8 @@
+             return False
+ 
+-    def _send_shortcut_hyprland(self, shortcut: str) -> bool:
++    def _send_shortcut_hyprland(self, shortcut: str, address=None) -> bool:
+         """Send a shortcut to Hyprland's active window without a virtual keyboard."""
++        if not address or not re.fullmatch(r"0x[0-9a-fA-F]+",address):
++            return False
+         shortcut = PASTE_MODE_CHORDS.get(shortcut, shortcut)
+         parsed = self._parse_key_chord(shortcut)
+@@ -771,7 +773,7 @@
+             'hl.dsp.send_shortcut({ '
+             f'mods = "{hypr_modifiers}", key = "{key_name}", '
+-            'window = "activewindow" })'
++            f'window = "address:{address}" }})'
+         )
+-        legacy = f'{" ".join(modifier.upper() for modifier in modifiers)}, {key_name}, activewindow'
++        legacy = f'{" ".join(modifier.upper() for modifier in modifiers)}, {key_name}, address:{address}'
+         commands = {
+             'lua': ['hyprctl', 'dispatch', lua],
+@@ -1097,5 +1099,5 @@
+     # ------------------------ Public API ------------------------
+ 
+-    def inject_text(self, text: str) -> bool:
++    def inject_text(self, text: str, target=None) -> bool:
+         """
+         Inject text into the currently focused application
+@@ -1124,5 +1126,6 @@
+                       f"Using clipboard+paste instead.")
+ 
+-            return self._inject_via_clipboard_and_hotkey(processed_text)
++            import guard
++            return guard.paste(self, processed_text, target)
+ 
+         except Exception as e:

@@ -1,0 +1,37 @@
+# Remark Linux
+
+Unofficial Hyprland dictation panel and focus guard for [hyprwhspr](https://github.com/goodroot/hyprwhspr). Not the macOS app or its speech model
+
+The panel shows the source app icon and microphone levels. Before pasting, the guard compares the window address, PID and class. If the target changed or disappeared, an actionable notification offers manual copy instead. Tabs and fields in the same window cannot be distinguished. Normal paste uses the system clipboard, so clipboard managers may retain text. Dismissing the notification discards the manual copy option
+
+## Supported setup
+
+CachyOS, Hyprland 0.57.2, Quickshell (`qs`), Python 3, GNU patch, coreutils, wl-clipboard, notify-send and a notification daemon supporting actions. Start with a working hyprwhspr 1.39.0-1 setup in `toggle` mode with auto-submit disabled and your own hotkey. Other recording modes are not supported. The upstream files must match `upstream.sha256`. The patch uses the MIT-licensed upstream code, see `LICENSE.hyprwhspr`
+
+This distribution uses a procedural panel. No macOS assets, extracted formatter, personal vocabulary, recordings, model weights or personal shortcuts are included. Recognition and punctuation depend on your existing backend and hooks
+
+## Build and preview
+
+Run in the release directory as your desktop user. The build copies the installed engine without modifying system files. Each version is built once. `use` switches a symlink, not running services
+
+```sh
+python3 -m unittest discover -s tests -v
+./release build
+./release use 0.1.0
+root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
+REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
+```
+
+## Run and roll back
+
+For a foreground trial, stop any existing dictation engine and panel first, outside a recording. Run these commands in separate terminals in the same graphical session
+
+```sh
+"${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux/current/bin/hyprwhspr"
+```
+
+```sh
+qs -n -p "${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux/current/panel/shell.qml"
+```
+
+To upgrade, stop both processes, build the new tag, select its version with `./release use X.Y.Z`, then start both processes again. To roll back, stop both processes, run `./release use 0.1.0` and start both again. Keep older builds. Switching versions does not restore backend packages, settings or vocabulary. To return to the original installation, stop the trial and restart the original services

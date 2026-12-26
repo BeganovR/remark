@@ -1,0 +1,6 @@
+# 0.1.0
+
+- Hyprland target snapshot shared by the icon and the paste guard
+- Addressed paste and manual copy when the destination changes
+- Quickshell audio meter with a simulation mode
+- Versioned local builds and selection without replacing the system package

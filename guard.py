@@ -1,0 +1,58 @@
+import json, os, re, subprocess, threading, time
+from pathlib import Path
+
+def focused():
+    try:
+        w=json.loads(subprocess.check_output(['/usr/bin/hyprctl','activewindow','-j'],timeout=.45,stderr=subprocess.DEVNULL))
+        if re.fullmatch('0x[0-9a-fA-F]+',w.get('address','')) and w.get('pid',0)>0 and w.get('class'):
+            return w
+    except (ValueError,TypeError,AttributeError,OSError,subprocess.SubprocessError):
+        pass
+    return None
+
+def capture():
+    w=focused()
+    path=Path(os.environ['XDG_RUNTIME_DIR'])/'hyprwhspr'/'remark-target.json'
+    try:
+        tmp=path.with_suffix('.tmp')
+        tmp.write_text(json.dumps({k:w.get(k,'') for k in ('class','initialClass')} if w else {}))
+        tmp.replace(path)
+    except OSError:
+        return None
+    return w
+
+def matches(target):
+    w=focused()
+    return bool(target and w and all(w.get(k)==target.get(k) for k in ('address','pid','class')))
+
+def offer(text):
+    def run():
+        try:
+            reply=subprocess.run(['notify-send','-a','Remark','-t','0','-A','copy=Скопировать','Не удалось вставить текст','Нажмите «Скопировать», затем Ctrl+V в нужном окне. В терминале используйте Ctrl+Shift+V'],capture_output=True,timeout=3600)
+            if reply.stdout.strip()==b'copy':
+                subprocess.run(['wl-copy'],input=text.encode(),check=True,timeout=4)
+                subprocess.run(['notify-send','-a','Remark','Текст скопирован'],timeout=3)
+        except (OSError,subprocess.SubprocessError):
+            print('[Remark] Manual copy failed',flush=True)
+    threading.Thread(target=run,daemon=True).start()
+    return False
+
+def paste(injector,text,target):
+    if not target:
+        return offer(text)
+    chord,_=injector._resolve_paste_chord(target)
+    if chord is False:
+        return False
+    if not matches(target):
+        return offer(text)
+    saved=injector._save_clipboard()
+    if not matches(target) or not injector._copy_text_to_clipboard(text):
+        return offer(text)
+    pasted=False
+    try:
+        time.sleep(.15)
+        if matches(target):
+            pasted=injector._send_shortcut_hyprland(chord,target['address'])
+    finally:
+        injector._restore_clipboard(saved,injected=text.encode(),delay=5 if pasted else 0)
+    return pasted or offer(text)
