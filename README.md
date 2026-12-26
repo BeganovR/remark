@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 0.7.0
+./release use 0.8.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -66,3 +66,9 @@ Set both `REMARK_RECALL=1` and `REMARK_HISTORY=5` on the engine to retain up to 
 ## Edit a selection
 
 With PyQt6 and wl-clipboard installed, select text in a Wayland client supporting primary selection, then run `python3 edit_selection.py` via a shortcut. Review the original and draft. Copying needs explicit confirmation and never types into an app. Default cleanup collapses repeated words and spaces before punctuation. Use `--model NAME` only with a trusted offline Ollama server on loopback port 11434 and a locally installed model, optionally with `--instruction '...'`. Configure the server itself for offline operation. No model is included. Only the local API contract is tested, not model quality
+
+## Translation and explicit dictionary exchange
+
+`python3 edit_selection.py --model NAME --translate English` previews a translation of the selected text using the same offline setup. It does not automatically translate all speech
+
+`python3 vocabulary.py --send PEER` previews the number of terms. Add `--apply` only for a trusted paired CDMS device with file reception enabled. Only vocabulary is sent as `remark-vocabulary.json`. On the recipient inspect this file, then run `python3 vocabulary.py --merge PATH` and repeat with `--apply` to import. Existing conflicting terms abort the merge. Save or move `preferences.json.bak` before another import. This exchanges the public app's preferences, not the native macOS app database. Tests mock transport and model output

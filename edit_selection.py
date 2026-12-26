@@ -56,8 +56,13 @@ def preview(text, result):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--model')
+    parser.add_argument('--translate', metavar='LANGUAGE')
     parser.add_argument('--instruction', default='Remove filler words and repetitions, preserve meaning and language.')
     args = parser.parse_args()
+    if args.translate:
+        if not args.model:
+            parser.error('--translate requires an installed offline --model')
+        args.instruction = 'Translate the selection into ' + args.translate
     try:
         raw = subprocess.check_output(['wl-paste', '--primary', '--no-newline', '--type', 'text'], timeout=3)
         if not raw.strip() or len(raw) > 32768:

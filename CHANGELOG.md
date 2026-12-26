@@ -1,3 +1,7 @@
+# 0.8.0
+
+Preview offline translations and explicitly exchange dictionaries between paired CDMS devices
+
 # 0.7.0
 
 Preview selection cleanup in Qt and optionally use an offline model via loopback

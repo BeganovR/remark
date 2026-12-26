@@ -11,7 +11,7 @@ case ${1:-} in
     (cd "$up" && sha256sum -c "$src/upstream.sha256")
     mkdir -p "$root/releases"
     work=$(mktemp -d "$root/.build.XXXXXXXX")
-    cp -r "$up/bin" "$up/lib" panel edit_selection.py VERSION "$work/"
+    cp -r "$up/bin" "$up/lib" panel edit_selection.py vocabulary.py VERSION "$work/"
     ln -s "$up/config" "$up/share" "$work/"
     patch --batch --fuzz=0 -p1 -d "$work" < focus.patch
     cp guard.py recall.py formatting.py "$work/lib/src/"

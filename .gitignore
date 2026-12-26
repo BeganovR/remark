@@ -7,3 +7,5 @@ __pycache__/
 *.tgz
 .env*
 .DS_Store
+
+*.json.bak
