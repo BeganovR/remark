@@ -1,3 +1,7 @@
+# 1.2.0
+
+Start optional ONNX decoding during quiet pauses and invalidate on resumed speech
+
 # 1.1.0
 
 Wait for filesystem events when idle instead of polling the audio meter 30 times per second

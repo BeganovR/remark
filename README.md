@@ -17,7 +17,7 @@ Run in the release directory as your desktop user. The build copies the installe
 ```sh
 python3 -m unittest discover -s tests -v
 ./release build
-./release use 1.1.0
+./release use 1.2.0
 root="${XDG_DATA_HOME:-$HOME/.local/share}/remark-linux"
 REMARK_SIMULATE=1 qs -n -p "$root/current/panel/shell.qml"
 ```
@@ -90,3 +90,7 @@ This version targets the pinned upstream package and Hyprland setup above. ASR, 
 ## Idle operation
 
 On Linux the panel waits on filesystem events while idle, rechecking once a second. It still samples at 30 Hz during recording. Missing runtime directories use a short polling fallback. Optional external realtime servers are not required for local ONNX mode
+
+## Early recognition
+
+Set `early` to true in preferences for local ONNX only. After a quiet pause the same recognizer processes a snapshot in memory. A changed prefix or resumed speech triggers a full decode. This is speculative decoding, not token streaming. It may add CPU time during long pauses. Default off

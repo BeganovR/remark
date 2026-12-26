@@ -1,32 +1,54 @@
 --- a/lib/main.py
 +++ b/lib/main.py
-@@ -1028,4 +1028,6 @@
+@@ -1028,4 +1028,10 @@
              else:
                  blocked = None
++                if getattr(self, "_early", None):
++                    self._early.stop()
++                self._early = None
++                # Do not reuse any earlier recording after cancellation
 +                import guard
 +                self._remark_target = guard.capture()
                  # Set flag immediately to prevent duplicate starts
                  self.is_recording = True
-@@ -1316,4 +1318,5 @@
+@@ -1183,4 +1189,6 @@
+                 # Recording is confirmed working - abort any in-progress recovery and clear background retries
++                import early
++                self._early = early.start(self)
+                 try:
+                     self.audio_capture.abort_recovery()
+                 except Exception:
+@@ -1316,4 +1320,8 @@
              if not self.is_recording:
                  return
 +            target = getattr(self, "_remark_target", None)
++            session = getattr(self, "_early", None)
++            if session:
++                session.stop()
              self.is_recording = False
  
 @@ -1372,5 +1375,5 @@
                  # Valid audio data - process it
                  self.audio_manager.play_stop_sound()
 -                self._process_audio(audio_data)
-+                self._process_audio(audio_data, target)
++                self._process_audio(audio_data, target, session)
                  
              # Clear language override after transcription completes
 @@ -1393,5 +1396,5 @@
                  pass  # Best effort cleanup
  
 -    def _process_audio(self, audio_data):
-+    def _process_audio(self, audio_data, target=None):
++    def _process_audio(self, audio_data, target=None, session=None):
          """Process captured audio through Whisper"""
          if self.is_processing:
+@@ -1404,5 +1412,6 @@
+             # Transcribe audio with language override if set
+-            transcription = self.whisper_manager.transcribe_audio(
++            import early
++            transcription = early.finish(session, self.whisper_manager.transcribe_audio,
+                 audio_data,
+                 sample_rate=self.audio_capture.sample_rate,
+                 language_override=self._current_language_override,
 @@ -1426,5 +1429,5 @@
  
                  # Inject text
