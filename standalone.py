@@ -132,6 +132,18 @@ def desktop(test=None):
                 self.upgrade.clicked.connect(self.check_update)
                 self.download.finished.connect(lambda: self.upgrade.setEnabled(True))
                 box.addWidget(self.upgrade)
+            self.pending = QComboBox()
+            self.recovery = QPlainTextEdit()
+            self.recovery.setReadOnly(True)
+            self.pending.currentIndexChanged.connect(lambda _: self.recovery.setPlainText(self.pending.currentData() or ''))
+            self.recovery.setMaximumHeight(110)
+            self.copy_recovery = QPushButton('Скопировать новую диктовку')
+            self.dismiss_recovery = QPushButton('Закрыть новую диктовку')
+            for widget in (self.pending, self.recovery, self.copy_recovery, self.dismiss_recovery):
+                box.addWidget(widget)
+                widget.hide()
+            self.copy_recovery.clicked.connect(lambda: app.clipboard().setText(self.recovery.toPlainText()))
+            self.dismiss_recovery.clicked.connect(self.dismiss)
             self.buffer = bytearray()
             self.rec = QProcess(self)
             self.rec.readyReadStandardOutput.connect(self.collect)
@@ -357,6 +369,24 @@ def desktop(test=None):
             self.record.setEnabled(False)
             self.decode.start()
 
+        def dismiss(self):
+            self.pending.removeItem(self.pending.currentIndex())
+            if self.pending.count():
+                self.recovery.setPlainText(self.pending.currentData())
+                return
+            self.recovery.clear()
+            for widget in (self.pending, self.recovery, self.copy_recovery, self.dismiss_recovery):
+                widget.hide()
+            self.status.setText('Черновик не изменён')
+
+        def recover(self, text):
+            from datetime import datetime
+            self.pending.addItem(datetime.now().strftime('Диктовка %H:%M:%S'), text)
+            self.pending.setCurrentIndex(self.pending.count()-1)
+            for widget in (self.pending, self.recovery, self.copy_recovery, self.dismiss_recovery):
+                widget.show()
+            self.status.setText('Новая диктовка ниже. Черновик не изменён')
+
         def display(self, text, ok):
             if self.hold and self.hold.active:
                 if self.hold.deliver(text):
@@ -365,11 +395,17 @@ def desktop(test=None):
                 self.showNormal()
                 self.raise_()
                 if text:
-                    self.result.setPlainText(text)
-                    self.status.setText('Не удалось вставить. Нажми «Скопировать» и вставь через ⌘V')
+                    self.recover(text)
+                    self.status.setText('Не удалось вставить. Скопируй новую диктовку и нажми ⌘V')
                     return
+            if text and self.result.document().isModified() and self.result.toPlainText():
+                self.recover(text)
+                return
             if text:
-                self.result.setPlainText(text)
+                # Make a replacement reversible with the editor's Undo action.
+                self.result.selectAll()
+                self.result.insertPlainText(text)
+                self.result.document().setModified(False)
             self.status.setText('Проверь текст перед копированием' if text else
                                 'Нет речи' if ok else 'Проверь установку модели Parakeet')
 

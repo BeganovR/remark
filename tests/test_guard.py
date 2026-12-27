@@ -12,6 +12,7 @@ class FocusTest(unittest.TestCase):
                     patch.object(guard, 'offer', return_value=False) as offer:
                 m = MagicMock()
                 m._resolve_paste_chord.return_value = ('ctrl+v', None)
+                m._save_clipboard.return_value = b'test'
                 m._send_shortcut_hyprland.return_value = True
                 ok = guard.paste(m, 'test', a)
                 self.assertEqual(ok, seq == [a,a,a])

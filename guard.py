@@ -43,7 +43,7 @@ def offer(text):
 def clipboard_ready(injector, text):
     if os.getenv('REMARK_FAST_PASTE') != '1':
         time.sleep(.15)
-        return True
+        return injector._save_clipboard() == text.encode()
     deadline = time.monotonic() + .15
     while True:
         if injector._save_clipboard() == text.encode():
@@ -63,29 +63,33 @@ def paste(injector, text, target):
 
 
 def _paste(injector, text, target):
-    if not target:
-        return offer(text)
-    chord=resolve(injector, target)
+    chord = resolve(injector, target) if target else None
     if chord is False:
         return False
     prefs = settings()
-    text = format_text(text, target.get("class"), prefs)
+    text = format_text(text, (target or {}).get("class"), prefs)
     apps = prefs.get('apps', {})
-    if (prefs.get('context_apps') and isinstance(apps, dict) and
+    if (target and prefs.get('context_apps') and isinstance(apps, dict) and
             apps.get(target.get('class')) != 'literal' and matches(target)):
         text = join_context(text, field_tail(target, prefs['context_apps']))
     if not text.strip():
         return False
-    remember(text)
+    if target:
+        remember(text)
     if not chord or not matches(target):
         return offer(text)
-    saved=injector._save_clipboard()
-    if not matches(target) or not injector._copy_text_to_clipboard(text):
-        return offer(text)
-    pasted=False
+    pasted = False
     try:
-        if clipboard_ready(injector, text) and matches(target):
-            pasted=injector._send_shortcut_hyprland(chord,target['address'])
-    finally:
-        injector._restore_clipboard(saved,injected=text.encode(),delay=5 if pasted else 0)
+        saved = injector._save_clipboard()
+        if matches(target) and injector._copy_text_to_clipboard(text):
+            try:
+                if (clipboard_ready(injector, text) and matches(target)
+                        and injector._save_clipboard() == text.encode()):
+                    pasted = injector._send_shortcut_hyprland(chord, target['address'])
+            finally:
+                # Upstream restores only when the clipboard still contains our text.
+                injector._restore_clipboard(saved, injected=text.encode(), delay=5 if pasted else 0)
+    except (OSError, subprocess.SubprocessError, RuntimeError):
+        # Never retry a dispatch or disclose the text in diagnostics.
+        print('[Remark] Clipboard or dispatch failed', flush=True)
     return pasted or offer(text)
