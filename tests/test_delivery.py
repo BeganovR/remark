@@ -61,6 +61,44 @@ class Delivery(unittest.TestCase):
 
 
 class Draft(unittest.TestCase):
+    def test_result_tab_navigation(self):
+        try:
+            import PyQt6
+            import numpy
+        except ImportError:
+            self.skipTest('requires Qt and NumPy')
+        script = '''
+from PyQt6.QtCore import Qt
+from PyQt6.QtTest import QTest
+import standalone
+
+standalone.MAC = False
+standalone.sources = lambda: []
+
+def check(app, win, timer):
+    win.result.setFocus()
+    app.processEvents()
+    assert win.result.hasFocus()
+    win.result.insertPlainText('альфа')
+    assert win.copy.isEnabled()
+    QTest.keyClick(win.result, Qt.Key.Key_Tab)
+    assert win.result.toPlainText() == 'альфа', repr(win.result.toPlainText())
+    assert win.copy.hasFocus()
+    QTest.keyClick(win.copy, Qt.Key.Key_Tab, Qt.KeyboardModifier.ShiftModifier)
+    assert win.result.hasFocus()
+    assert win.result.toPlainText() == 'альфа'
+    win.result.clear()
+    assert not win.copy.isEnabled()
+    QTest.keyClick(win.result, Qt.Key.Key_Tab)
+    assert win.options.hasFocus()
+    assert win.result.toPlainText() == ''
+    timer.singleShot(0, app.quit)
+
+standalone.desktop(check)
+'''
+        subprocess.run([sys.executable, '-c', script], timeout=15, check=True,
+                       env=dict(os.environ, QT_QPA_PLATFORM='offscreen', HF_HUB_OFFLINE='1'))
+
     def test_editor_preserves_draft(self):
         try:
             import PyQt6

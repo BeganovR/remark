@@ -117,6 +117,7 @@ def desktop(test=None):
             self.cancel = QPushButton('Отмена (Esc)')
             self.cancel.setEnabled(False)
             self.result = QPlainTextEdit()
+            self.result.setTabChangesFocus(True)
             self.copy = QPushButton('Скопировать')
             self.copy.setEnabled(False)
             self.options = QPushButton('Настройки текста')
@@ -342,7 +343,8 @@ def desktop(test=None):
             self.requested = True
             self.record.setEnabled(False)
             if self.mic:
-                self.mic.read()
+                if not self.discard:
+                    self.mic.read()
                 self.mic.end()
                 self.finished()
             else:

@@ -8,10 +8,19 @@ import subprocess
 import tempfile
 
 
-def load(path):
+def import_pairs(pairs):
+    words = {}
+    for key, value in pairs:
+        if key in words and words[key] != value:
+            raise ValueError('Conflict: review vocabulary before importing')
+        words[key] = value
+    return words
+
+
+def load(path, *, object_pairs_hook=None):
     if path.stat().st_size > 1048576:
         raise ValueError('File exceeds 1 MiB')
-    data = json.loads(path.read_text(encoding='utf-8'))
+    data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=object_pairs_hook)
     if not isinstance(data, dict):
         raise ValueError('Expected an object')
     return data
@@ -121,7 +130,7 @@ def main():
         if not args.apply or input('Save? [y/N] ') != 'y':
             return
     else:
-        incoming = load(args.merge)
+        incoming = load(args.merge, object_pairs_hook=import_pairs)
     result = merge(words, incoming)
     print(f'{len(result)-len(words)} new terms')
     if args.apply and result != words:

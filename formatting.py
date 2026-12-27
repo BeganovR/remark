@@ -39,7 +39,7 @@ def format_text(text, app, options):
         body = re.sub(r'(?<=[а-яё])\.$', '', body)
     else:
         body = re.sub(r'(?i)\b(думаю|считаю|знаю|уверен|уверена) +что\b', r'\1, что', body)
-        body = re.sub(r'(?<=[а-яё]) +но +', ', но ', body)
+        body = re.sub(r'(?<=[а-яёA-Za-z]) +но +', ', но ', body)
         if body[0].islower():
             body = body[0].upper() + body[1:]
         if body[-1].isalnum():

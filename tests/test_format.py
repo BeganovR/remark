@@ -3,6 +3,19 @@ from formatting import format_text
 
 
 class Format(unittest.TestCase):
+    def test_comma_before_no_after_latin_letters(self):
+        prose = {'apps': {'writer': 'prose'}}
+        for word in ('build', 'API'):
+            expected = f'Проверил {word}, но тесты упали.'
+            for comma in ('', ','):
+                raw = f'Проверил {word}{comma} но тесты упали'
+                with self.subTest(raw=raw):
+                    self.assertEqual(format_text(raw, 'writer', prose), expected)
+                for mode in ('literal', 'chat'):
+                    self.assertEqual(format_text(raw, 'writer', {'apps': {'writer': mode}}), raw)
+        raw = 'Проверил build НО тесты упали'
+        self.assertEqual(format_text(raw, 'writer', prose), raw + '.')
+
     def test_vocabulary(self):
         cfg = {'vocabulary': {'код': 'code', 'код ревью': 'review', 'а+б': 'sum'}}
         self.assertEqual(format_text('Код ревью код кодер а+б', '', cfg), 'review code кодер sum')

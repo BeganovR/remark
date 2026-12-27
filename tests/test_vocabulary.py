@@ -1,3 +1,8 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -5,6 +10,37 @@ import vocabulary as vocab
 
 
 class Vocabulary(unittest.TestCase):
+    def test_merge_duplicate_keys(self):
+        with tempfile.TemporaryDirectory() as root:
+            prefs = Path(root) / 'remark-linux' / 'preferences.json'
+            prefs.parent.mkdir()
+            backup = prefs.with_suffix('.json.bak')
+            source = Path(root) / 'import.json'
+            for content, flags in [
+                ('{"код":"A","код":"B"}', []),
+                ('{"код":"A","код":"B"}', ['--apply']),
+                ('{"код":"A","КОД":"B"}', ['--apply']),
+                ('{"код":"A","код":"A"}', ['--apply']),
+            ]:
+                with self.subTest(content=content, flags=flags):
+                    original = b'{"vocabulary":{}}\n'
+                    previous = b'{"vocabulary":{"old":"X"}}'
+                    prefs.write_bytes(original)
+                    backup.write_bytes(previous)
+                    source.write_text(content, encoding='utf-8')
+                    result = subprocess.run(
+                        [sys.executable, vocab.__file__, '--merge', str(source), *flags],
+                        env=dict(os.environ, XDG_CONFIG_HOME=root), capture_output=True, text=True,
+                    )
+                    if '"B"' in content:
+                        self.assertEqual(prefs.read_bytes(), original)
+                        self.assertEqual(backup.read_bytes(), previous)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn('Conflict', result.stderr)
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(json.loads(prefs.read_bytes())['vocabulary'], {'код': 'A'})
+
     def test_conflict(self):
         self.assertEqual(vocab.merge({'a':'A'}, {'b':'B'}), {'a':'A','b':'B'})
         for invalid in [{'A':'B'}, {'a':'x\n'}, {'apps':{}}]:

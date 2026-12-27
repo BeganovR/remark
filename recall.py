@@ -47,6 +47,14 @@ recent = Recent(limit=history_size())
 started = threading.Lock()
 
 
+def _copy_recent(index):
+    text = recent.get(index)
+    if not text:
+        return b'empty'
+    subprocess.run(['wl-copy'], input=text.encode(), check=True, timeout=3)
+    return b'ok'
+
+
 def serve(server):
     server.settimeout(1)
     while True:
@@ -67,10 +75,7 @@ def serve(server):
                     continue
                 if not command.isdigit():
                     continue
-                text = recent.get(int(command) - 1)
-                if text:
-                    subprocess.run(['wl-copy'], input=text.encode(), check=True, timeout=3)
-                client.sendall(b'ok' if text else b'empty')
+                client.sendall(_copy_recent(int(command) - 1))
             except (OSError, subprocess.SubprocessError):
                 continue
 
