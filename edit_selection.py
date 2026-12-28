@@ -48,6 +48,7 @@ def preview(text, result):
     buttons.addButton('Скопировать', QDialogButtonBox.ButtonRole.AcceptRole)
     error = QLabel()
     error.hide()
+    draft.textChanged.connect(error.hide)
     layout.addWidget(error)
 
     def copy_draft():

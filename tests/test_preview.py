@@ -14,6 +14,49 @@ from edit_selection import preview
 
 
 class PreviewNavigation(unittest.TestCase):
+    @unittest.skipIf(sys.platform == 'win32', 'POSIX shell stub')
+    def test_copy_error_tracks_draft_edits(self):
+        app = QApplication.instance() or QApplication([])
+        errors = []
+        with tempfile.TemporaryDirectory() as directory:
+            calls = Path(directory) / "calls"
+            command = Path(directory) / "wl-copy"
+            command.write_text('#!/bin/sh\n/bin/cat >> "$CALLS"\nexit 7\n')
+            command.chmod(0o700)
+
+            def exercise():
+                dialog = app.activeModalWidget()
+                try:
+                    draft = next(field for field in dialog.findChildren(QPlainTextEdit)
+                                 if not field.isReadOnly())
+                    message = dialog.findChild(QLabel)
+                    draft.setFocus()
+                    for expected in ("черновик", "черновикчерновик!"):
+                        QTest.keyClick(draft, Qt.Key.Key_Tab)
+                        if dialog.focusWidget().text() != "Скопировать":
+                            QTest.keyClick(dialog.focusWidget(), Qt.Key.Key_Tab)
+                        QTest.keyClick(dialog.focusWidget(), Qt.Key.Key_Return)
+                        self.assertIs(dialog.focusWidget(), draft)
+                        self.assertTrue(message.isVisible())
+                        self.assertIn("код 7", message.text())
+                        self.assertEqual(calls.read_bytes(), expected.encode())
+                        if expected == "черновик":
+                            QTest.keyClick(draft, Qt.Key.Key_End, Qt.KeyboardModifier.ControlModifier)
+                            self.assertTrue(message.isVisible())
+                            QTest.keyClicks(draft, "!")
+                            self.assertFalse(message.isVisible())
+                            self.assertEqual(calls.read_bytes(), expected.encode())
+                except Exception as error:
+                    errors.append(error)
+                finally:
+                    dialog.reject()
+
+            with patch.dict(os.environ, PATH=directory, CALLS=str(calls)):
+                QTimer.singleShot(0, exercise)
+                preview("исходник", "черновик")
+            if errors:
+                raise errors[0]
+
     def test_tab_preserves_draft_and_reaches_both_buttons(self):
         app = QApplication.instance() or QApplication([])
         states = []

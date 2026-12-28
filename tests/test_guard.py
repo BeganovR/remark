@@ -269,6 +269,26 @@ class FocusTest(unittest.TestCase):
             self.assertEqual([c.args[0] for c in run.call_args_list[1:]], [
                 ['wl-copy'], ['notify-send', '-a', 'Remark', 'Не удалось скопировать текст']])
 
+    def test_notification_status_after_focus_change(self):
+        target = {'address': '0xa', 'pid': 1, 'class': 'editor'}
+        for code, output in ((1, b'stdout-marker'), (0, b'')):
+            injector = MagicMock()
+            reply = guard.subprocess.CompletedProcess(['notify-send'], code, output, b'stderr-marker')
+            with self.subTest(code=code), patch('guard.settings', return_value={}), \
+                    patch('guard.resolve', return_value='ctrl+v'), \
+                    patch('guard.focused', return_value=dict(target, address='0xb')), \
+                    patch('guard.remember') as remember, patch('guard.subprocess.run', return_value=reply) as run, \
+                    patch('guard.threading.Thread', side_effect=lambda target, daemon: MagicMock(start=target)), \
+                    patch('builtins.print') as log:
+                self.assertFalse(guard.paste(injector, 'draft-206', target))
+                remember.assert_called_once_with('draft-206')
+                self.assertEqual(injector.mock_calls, [])
+                self.assertEqual([c.args[0][0] for c in run.call_args_list], ['notify-send'])
+                if code:
+                    log.assert_called_once_with('[Remark] notify-send exited with code 1', flush=True)
+                else:
+                    log.assert_not_called()
+
     def test_manual_copy(self):
         for code, action, expected in ((0, b'copy\n', 1), (0, b'', 0), (1, b'copy\n', 0)):
             with self.subTest(code=code, action=action), patch.object(guard.threading, 'Thread',

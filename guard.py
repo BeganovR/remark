@@ -32,7 +32,10 @@ def offer(text):
     def run():
         try:
             reply=subprocess.run(['notify-send','-a','Remark','-t','0','-A','copy=Скопировать','Не удалось вставить текст','Нажми «Скопировать», затем используй команду вставки в нужном окне'],capture_output=True,timeout=3600)
-            if reply.returncode == 0 and reply.stdout.strip() == b'copy':
+            if reply.returncode != 0:
+                print(f'[Remark] notify-send exited with code {reply.returncode}', flush=True)
+                return
+            if reply.stdout.strip() == b'copy':
                 try:
                     subprocess.run(['wl-copy'],input=text.encode(),check=True,timeout=4)
                 except (OSError,subprocess.SubprocessError):
