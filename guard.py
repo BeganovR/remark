@@ -1,8 +1,12 @@
 import json, os, re, subprocess, threading, time
 from pathlib import Path
+from technical import RecentTerms
 from recall import remember
 from paste_keys import resolve
-from formatting import format_text, settings, field_tail, join_context
+from formatting import format_text, settings, field_tail, join_context, technical_enabled
+
+_topics = RecentTerms()
+
 
 def focused():
     try:
@@ -69,7 +73,10 @@ def _paste(injector, text, target):
     if chord is False:
         return False
     prefs = settings()
-    text = format_text(text, target.get("class"), prefs)
+    scope = (target.get('pid'), target.get('address'))
+    use_terms = technical_enabled(target.get('class'), prefs)
+    recent = _topics.active(scope if use_terms else None)
+    text = format_text(text, target.get('class'), prefs, recent=recent)
     apps = prefs.get('apps', {})
     if (prefs.get('context_apps') and isinstance(apps, dict) and
             apps.get(target.get('class')) != 'literal' and matches(target)):
@@ -86,6 +93,8 @@ def _paste(injector, text, target):
     try:
         if clipboard_ready(injector, text) and matches(target):
             pasted=injector._send_shortcut_hyprland(chord,target['address'])
+            if pasted and use_terms:
+                _topics.note(scope, text)
     finally:
         injector._restore_clipboard(saved,injected=text.encode(),delay=5 if pasted else 0)
     return pasted or offer(text)

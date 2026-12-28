@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import re
 
+import technical
+
 
 def settings():
     root = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home()/'.config')
@@ -14,23 +16,22 @@ def settings():
     return data if isinstance(data, dict) else {}
 
 
-def format_text(text, app, options):
+def app_mode(app, options):
     apps = options.get('apps')
-    mode = apps.get(app) if isinstance(apps, dict) else None
+    return apps.get(app) if isinstance(apps, dict) else None
+
+
+def technical_enabled(app, options):
+    return options.get('technical') is True and app_mode(app, options) != 'literal'
+
+
+def format_text(text, app, options, *, recent=()):
+    mode = app_mode(app, options)
     if mode == 'literal':
         return text
-    if options.get('technical') is True:
-        text = re.sub(r'(?i)\bпул+[- ]?реквест\b', 'pull request', text)
-        text = re.sub(r'(?i)\b(запусти|запустить) +гид(?= +(?:и +(?:проверь|открой)|status|pull|push|fetch|diff|log)\b)', r'\1 Git', text)
+    use_terms = options.get('technical') is True and not technical.protected(text)
     text = spoken(text, options)
-    vocab = options.get('vocabulary')
-    if isinstance(vocab, dict):
-        terms = {k.lower(): v for k, v in vocab.items()
-                 if k and isinstance(v, str) and v and not any(ord(c) < 32 for c in v)}
-        if terms:
-            keys = sorted(terms, key=len, reverse=True)
-            pattern = r'(?<!\w)(?:' + '|'.join(map(re.escape, keys)) + r')(?!\w)'
-            text = re.sub(pattern, lambda m: terms.get(m[0].lower(), m[0]), text, flags=re.I)
+    text = _vocabulary(text, options.get('vocabulary'), use_terms, recent)
     if mode not in ('chat', 'prose') or not text.strip():
         return text
     body = text.rstrip()
@@ -45,6 +46,27 @@ def format_text(text, app, options):
         if body[-1].isalnum():
             body += '?' if re.match(r'(?i)^(когда|где|почему|зачем|кто|сколько)\b', body) else '.'
     return body + suffix
+
+
+def _vocabulary(text, vocab, use_terms, recent):
+    def expand(fragment):
+        return technical.expand(fragment, recent) if use_terms else fragment
+
+    if isinstance(vocab, dict):
+        terms = {k.lower(): v for k, v in vocab.items()
+                 if k and isinstance(v, str) and v and not any(ord(c) < 32 for c in v)}
+        if terms:
+            keys = sorted(terms, key=len, reverse=True)
+            pattern = r'(?<!\w)(?:' + '|'.join(map(re.escape, keys)) + r')(?!\w)'
+            # Keep custom phrases and their replacements out of the built-in matcher.
+            result = []
+            pos = 0
+            for match in re.finditer(pattern, text, flags=re.I):
+                result.append(expand(text[pos:match.start()]))
+                result.append(terms.get(match[0].lower(), match[0]))
+                pos = match.end()
+            return ''.join(result) + expand(text[pos:])
+    return expand(text)
 
 
 def spoken(text, options):
