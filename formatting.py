@@ -38,12 +38,14 @@ def format_text(text, app, options):
     if mode == 'chat':
         body = re.sub(r'(?<=[а-яё])\.$', '', body)
     else:
-        body = re.sub(r'(?i)\b(думаю|считаю|знаю|уверен|уверена) +что\b', r'\1, что', body)
-        body = re.sub(r'(?<=[а-яёA-Za-z]) +но +', ', но ', body)
-        if body[0].islower():
-            body = body[0].upper() + body[1:]
-        if body[-1].isalnum():
-            body += '?' if re.match(r'(?i)^(когда|где|почему|зачем|кто|сколько)\b', body) else '.'
+        body = re.sub(r'(?i)\b(думаю|считаю|знаю|уверен|уверена) +(что)\b', r'\1, \2', body)
+        body = re.sub(r'([а-яёА-ЯЁA-Za-z0-9]»?|(?<!\w)\x43(?:\+\+|#)) +но +', r'\1, но ', body)
+        first = len(body) - len(body.lstrip())
+        if body[first].islower():
+            body = body[:first] + body[first].upper() + body[first + 1:]
+        if body.removesuffix('»')[-1:].isalnum():
+            question = re.match(r'(?i)^(когда|где|почему|зачем|кто|сколько)\b', body.lstrip())
+            body += '?' if question else '.'
     return body + suffix
 
 
@@ -55,10 +57,13 @@ def spoken(text, options):
         pieces = re.split(r'(?i)\bремарк[,]?\s+удали последнее предложение\b[.,]?', text)
         text = pieces[0]
         for rest in pieces[1:]:
-            previous = re.split(r'(?<=[.!?])\s+', text.rstrip())[:-1]
-            text = ' '.join(previous + [rest.lstrip()]).lstrip()
+            end = 0
+            for boundary in re.finditer(r'(?<=[.!?])\s+', text.rstrip()):
+                end = boundary.start()
+            text = ' '.join(filter(None, (text[:end], rest.lstrip())))
     if options.get('corrections') is True:
-        text = re.sub(r'(?i)\b(в|на|к)\s+\w+[,]?\s+ой[,]?\s+\1\s+(\w+)\b', r'\1 \2', text)
+        text = re.sub(r'(?i)\b(в|на|к)[ \t\u00a0]+(?:C\+\+|C#|\w+)[,]?[ \t\u00a0]+ой[,]?[ \t\u00a0]+\1[ \t\u00a0]+(\w+)\b',
+                      r'\1 \2', text)
     return text
 
 

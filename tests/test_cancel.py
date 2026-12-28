@@ -1,0 +1,189 @@
+import os
+import subprocess
+import sys
+import time
+import unittest
+from unittest.mock import patch
+
+import standalone
+
+
+@unittest.skipUnless(os.getenv('REMARK_SANDBOX_TEST') == '1', 'offscreen only')
+class Cancellation(unittest.TestCase):
+    def test_audio_handoff(self):
+        # Keep the large allocations and Qt teardown out of the discovery process.
+        subprocess.run(
+            [sys.executable, '-c', 'from test_cancel import Cancellation; Cancellation()._audio_handoff()'],
+            env={**os.environ, 'PYTHONPATH': os.path.dirname(os.path.abspath(__file__))},
+            check=True,
+            timeout=60,
+        )
+
+    def _audio_handoff(self):
+        import tracemalloc
+
+        def check(app, win, timer):
+            try:
+                win.requested = True
+                with patch.object(win.decode, 'start') as start:
+                    with patch.object(standalone, 'LIMIT', 3200), patch.object(win.rec, 'readAllStandardOutput', return_value=b'AB' * 1600):
+                        win.requested = False
+                        win.finished()
+                        self.assertTrue(win.requested)
+                        start.assert_called_once()
+                        self.assertEqual(win.decode.raw, b'AB' * 1600)
+
+                    for size in (9600000, 3201, standalone.LIMIT + 2):
+                        with self.subTest(size=size):
+                            win.buffer = bytearray(b'AB') * (size // 2)
+                            if size % 2:
+                                win.buffer.append(1)
+                            buffer = win.buffer
+                            start.reset_mock()
+                            tracemalloc.start()
+                            try:
+                                win.finished()
+                                peak = tracemalloc.get_traced_memory()[1]
+                            finally:
+                                tracemalloc.stop()
+                            start.assert_called_once_with()
+                            self.assertFalse(buffer)
+                            self.assertIsInstance(win.decode.raw, bytes)
+                            self.assertEqual(win.decode.raw, b'AB' * min(size // 2, standalone.LIMIT // 2))
+                            if size == 9600000:
+                                print('PCM peak bytes', peak)
+                                self.assertLessEqual(peak, 2 * size - 9000000)
+            finally:
+                win.close()
+                timer.singleShot(0, app.quit)
+
+        with patch.object(standalone, 'MAC', False), patch.object(standalone, 'sources', return_value=[]):
+            standalone.desktop(check)
+
+    def test_recording(self):
+        from PyQt6.QtCore import QProcess
+        from PyQt6.QtTest import QSignalSpy, QTest
+
+        def check(app, win, timer):
+            start = win.rec.start
+
+            def launch(program, args):
+                start(sys.executable, ['-c', script])
+
+            def begin():
+                win.record.click()
+                self.assertTrue(QSignalSpy(win.rec.readyReadStandardOutput).wait(1500))
+                self.assertGreaterEqual(len(win.buffer), 6400)
+
+            def end(action):
+                done = QSignalSpy(win.rec.finished)
+                action()
+                self.assertTrue(done or done.wait(2000))
+                self.assertEqual(win.rec.state(), QProcess.ProcessState.NotRunning)
+                self.assertFalse(win.buffer)
+
+            with patch.object(win.rec, 'start', launch), patch.object(win.decode, 'start') as decode:
+                try:
+                    pcm = "import os,time; os.write(1, b'AB' * 3200); "
+                    stubborn = "import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN); " + pcm + "time.sleep(10)"
+                    win.buffer = bytearray(b'CD' * 1599)
+                    with patch.object(standalone, 'LIMIT', 3200), patch.object(
+                        win.rec, 'readAllStandardOutput', return_value=b'CD'
+                    ):
+                        win.finished()
+                    finished_at = time.monotonic()
+                    decode.assert_called_once()
+                    self.assertEqual(win.decode.raw, b'CD' * 1600)
+                    win.decode.finished.emit()
+
+                    script = stubborn
+                    begin()
+                    self.assertLess(time.monotonic() - finished_at, 1)
+                    with self.subTest('timer after final read'):
+                        self.assertFalse(win.abort_timer.isActive())
+                    cancelled = QSignalSpy(win.rec.finished)
+                    win.abort()
+                    try:
+                        self.assertTrue(cancelled or cancelled.wait(1500))
+                    finally:
+                        if win.rec.state() != QProcess.ProcessState.NotRunning:
+                            win.rec.kill()
+                            win.rec.waitForFinished()
+                    self.assertFalse(win.buffer)
+                    decode.assert_called_once()
+                    decode.reset_mock()
+
+                    script = "import os; os.write(1, b'EF' * 3200)"
+                    end(win.record.click)
+                    decode.assert_called_once()
+                    self.assertEqual(win.decode.raw, b'EF' * 3200)
+                    win.decode.finished.emit()
+                    decode.reset_mock()
+
+                    script = stubborn
+                    begin()
+                    end(win.abort)
+                    decode.assert_not_called()
+                    self.assertTrue(win.record.isEnabled())
+
+                    begin()
+                    started = time.monotonic()
+                    end(win.record.click)
+                    self.assertLess(time.monotonic() - started, 2)
+                    decode.assert_called_once()
+                    self.assertEqual(win.decode.raw, b'AB' * 3200)
+                    win.decode.finished.emit()
+                    decode.reset_mock()
+
+                    script = pcm + "time.sleep(1.2); os.write(1, bytes(6400)); time.sleep(10)"
+                    begin()
+                    self.assertTrue(QSignalSpy(win.rec.readyReadStandardOutput).wait(1800))
+                    self.assertEqual(len(win.buffer), 12800)
+                    end(win.stop)
+                    decode.assert_called_once()
+                    self.assertEqual(len(win.decode.raw), 12800)
+
+                    win.decode.finished.emit()
+
+                    def stop_then_cancel():
+                        win.record.click()
+                        QTest.qWait(300)
+                        win.abort()
+                        self.assertTrue(0 < win.abort_timer.remainingTime() < 850)
+
+                    script = stubborn
+                    decode.reset_mock()
+                    begin()
+                    end(stop_then_cancel)
+
+                    decode.assert_not_called()
+                    for size in (3198, 3200, 64000):
+                        script = f"import sys; sys.stdout.buffer.write(b'CD' * {size // 2}); sys.exit(1)"
+                        end(win.record.click)
+                        self.assertEqual(win.rec.exitCode(), 1)
+                        if size < 3200:
+                            decode.assert_not_called()
+                            continue
+                        decode.assert_called_once()
+                        self.assertEqual(win.decode.raw, b'CD' * (size // 2))
+                        win.decode.ready.emit('диктовка', True)
+                        win.decode.finished.emit()
+                        decode.reset_mock()
+                        if size == 3200:
+                            self.assertEqual(win.result.toPlainText(), 'диктовка')
+                            win.result.insertPlainText('!')
+                        else:
+                            self.assertEqual(win.result.toPlainText(), 'диктовка!')
+                            self.assertEqual(win.pending.currentData(), 'диктовка')
+
+                    script = "import os,time; os.write(1, b'AB' * 3200); time.sleep(10)"
+                    begin()
+                    end(win.stop)
+                    decode.assert_called_once()
+                    self.assertEqual(win.decode.raw, b'AB' * 3200)
+                finally:
+                    win.close()
+                    timer.singleShot(0, app.quit)
+
+        with patch.object(standalone, 'MAC', False), patch.object(standalone, 'sources', return_value=[]):
+            standalone.desktop(check)

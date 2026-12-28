@@ -10,10 +10,11 @@ def quiet(samples):
 
 def endpoint(audio, rate):
     import numpy as np
-    peaks = np.flatnonzero(np.abs(audio) >= .001)
-    if not len(peaks) or not np.isfinite(audio).all():
+    peaks = (audio >= .001) | (audio <= -.001)
+    if not peaks.any() or not np.isfinite(audio).all():
         return audio
-    return audio[:int(peaks[-1]) + 1 + rate//4]
+    offset = int(peaks[::-1].argmax())
+    return audio[:len(audio) - offset + rate//4]
 
 
 def reusable(prefix, final):
@@ -62,16 +63,20 @@ class Session:
                 if self.preview and self.result and not self.done.is_set():
                     from actions import recent
                     recent.serve()
-                    if not self.done.is_set():
-                        recent.preview = self.result[-140:]
+                    with recent.lock:
+                        if not self.done.is_set():
+                            recent.preview = self.result[-140:]
             except Exception:
                 return
 
     def stop(self):
-        self.done.set()
         if self.preview:
             from actions import recent
-            recent.preview = ''
+            with recent.lock:
+                self.done.set()
+                recent.preview = ''
+        else:
+            self.done.set()
         if getattr(self.owner, "_early", None) is self:
             self.owner._early = None
 

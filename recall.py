@@ -14,20 +14,35 @@ def endpoint():
     return str(Path(os.environ['XDG_RUNTIME_DIR']) / 'hyprwhspr' / 'remark-recall.sock')
 
 
+def _now():
+    if hasattr(time, 'CLOCK_BOOTTIME'):
+        return time.clock_gettime(time.CLOCK_BOOTTIME)
+    return time.monotonic()
+
+
 class Recent:
     def __init__(self, limit=1, ttl=300):
         self.items = deque(maxlen=limit)
         self.ttl = ttl
         self.lock = threading.Lock()
 
-    def add(self, text):
+    def _expire_locked(self, now):
+        for index in reversed(range(len(self.items))):
+            if self.items[index][0] <= now:
+                del self.items[index]
+
+    def add(self, text, expires_at=None):
         with self.lock:
-            self.items.appendleft((time.monotonic() + self.ttl, text))
+            now = _now()
+            self._expire_locked(now)
+            if expires_at is None:
+                expires_at = now + self.ttl
+            if expires_at > now:
+                self.items.appendleft((expires_at, text))
 
     def get(self, index=0):
         with self.lock:
-            while self.items and self.items[-1][0] <= time.monotonic():
-                self.items.pop()
+            self._expire_locked(_now())
             return self.items[index][1] if 0 <= index < len(self.items) else None
 
 
@@ -44,7 +59,12 @@ def history_size():
 
 
 recent = Recent(limit=history_size())
-started = threading.Lock()
+# When nested, acquire startup, then state_lock, then Recent.lock.
+startup = threading.Lock()
+state_lock = threading.Lock()
+running = False
+starting = False
+pending = None
 
 
 def _copy_recent(index):
@@ -55,7 +75,33 @@ def _copy_recent(index):
     return b'ok'
 
 
-def serve(server):
+def _expire_recent(stop):
+    while not stop.wait(0.5):
+        recent.get()
+
+
+def serve(server, cleanup=None):
+    global running, starting, pending
+    try:
+        _serve(server)
+    finally:
+        if cleanup is not None:
+            stop, worker = cleanup
+            stop.set()
+            worker.join()
+        with startup:
+            try:
+                server.close()
+            except OSError:
+                pass
+            with state_lock:
+                recent.clear()
+                running = False
+                starting = False
+                pending = None
+
+
+def _serve(server):
     server.settimeout(1)
     while True:
         recent.get()
@@ -81,21 +127,57 @@ def serve(server):
 
 
 def remember(text):
+    global running, starting, pending
     if os.getenv('REMARK_RECALL') != '1':
         return
-    if started.acquire(blocking=False):
-        try:
-            server = socket.socket(socket.AF_UNIX)
-            path = Path(endpoint())
-            path.unlink(missing_ok=True)
-            server.bind(str(path))
-            path.chmod(0o600)
-            server.listen(2)
-            threading.Thread(target=serve, args=(server,), daemon=True).start()
-        except OSError:
-            started.release()
+    expires_at = _now() + recent.ttl
+    with state_lock:
+        if running:
+            recent.add(text, expires_at)
             return
-    recent.add(text)
+        pending = (text, expires_at)
+        if starting:
+            return
+        starting = True
+
+    # Let other callers replace pending while the socket is being opened.
+    with startup:
+        started = False
+        try:
+            started = _start_server()
+        finally:
+            with state_lock:
+                try:
+                    if started:
+                        recent.add(*pending)
+                        running = True
+                finally:
+                    pending = None
+                    starting = False
+
+
+def _start_server():
+    server = None
+    stop = threading.Event()
+    worker = threading.Thread(target=_expire_recent, args=(stop,), daemon=True)
+    try:
+        server = socket.socket(socket.AF_UNIX)
+        path = Path(endpoint())
+        path.unlink(missing_ok=True)
+        server.bind(str(path))
+        path.chmod(0o600)
+        server.listen(2)
+        worker.start()
+        threading.Thread(target=serve, args=(server, (stop, worker)), daemon=True).start()
+        return True
+    except (OSError, RuntimeError):
+        stop.set()
+        if worker.is_alive():
+            worker.join()
+        recent.clear()
+        if server is not None:
+            server.close()
+        return False
 
 
 if __name__ == '__main__':

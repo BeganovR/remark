@@ -33,7 +33,7 @@ def generate(text, model, instruction):
 
 
 def preview(text, result):
-    from PyQt6.QtWidgets import QApplication, QDialog, QVBoxLayout, QPlainTextEdit, QDialogButtonBox
+    from PyQt6.QtWidgets import QApplication, QDialog, QVBoxLayout, QPlainTextEdit, QDialogButtonBox, QLabel
     app = QApplication.instance() or QApplication([])
     dialog = QDialog()
     dialog.setWindowTitle('Remark: сравнить и скопировать')
@@ -42,15 +42,36 @@ def preview(text, result):
     source.setReadOnly(True)
     layout.addWidget(source)
     draft = QPlainTextEdit(result)
+    draft.setTabChangesFocus(True)
     layout.addWidget(draft)
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
     buttons.addButton('Скопировать', QDialogButtonBox.ButtonRole.AcceptRole)
-    buttons.accepted.connect(dialog.accept)
+    error = QLabel()
+    error.hide()
+    layout.addWidget(error)
+
+    def copy_draft():
+        try:
+            subprocess.run(['wl-copy'], input=draft.toPlainText().encode(), check=True, timeout=4)
+        except FileNotFoundError:
+            error.setText('Команда wl-copy не найдена. Проверьте установку wl-clipboard и PATH')
+        except subprocess.TimeoutExpired:
+            error.setText("За 4 секунды не удалось подтвердить копирование. Повторите попытку")
+        except subprocess.CalledProcessError as exc:
+            error.setText(f'Не удалось скопировать текст (wl-copy, код {exc.returncode}). Повторите попытку')
+        except (OSError, subprocess.SubprocessError):
+            error.setText('Не удалось скопировать текст. Повторите попытку')
+        else:
+            dialog.accept()
+            return
+        error.show()
+        draft.setFocus()
+
+    buttons.accepted.connect(copy_draft)
     buttons.rejected.connect(dialog.reject)
     layout.addWidget(buttons)
     dialog.resize(640, 480)
-    if dialog.exec():
-        subprocess.run(['wl-copy'], input=draft.toPlainText().encode(), check=True, timeout=4)
+    dialog.exec()
 
 
 def main():
@@ -64,9 +85,19 @@ def main():
             parser.error('--translate requires an installed offline --model')
         args.instruction = 'Translate the selection into ' + args.translate
     try:
-        raw = subprocess.check_output(['wl-paste', '--primary', '--no-newline', '--type', 'text'], timeout=3)
-        if not raw.strip() or len(raw) > 32768:
-            raise ValueError('Select 1 to 32768 bytes of text')
+        try:
+            raw = subprocess.check_output(['wl-paste', '--primary', '--no-newline', '--type', 'text'], timeout=3)
+        except subprocess.CalledProcessError as error:
+            sys.exit(f'Не удалось прочитать выделение (wl-paste, код {error.returncode}). '
+                     'Выделите текст ещё раз и повторите попытку')
+        except subprocess.TimeoutExpired:
+            sys.exit('За 3 секунды не удалось прочитать выделение. Выделите текст ещё раз и повторите попытку')
+        except FileNotFoundError:
+            sys.exit('Команда wl-paste не найдена. Проверьте установку wl-clipboard и PATH')
+        if len(raw) > 32768:
+            sys.exit('Shorten the selection to 32768 bytes or fewer')
+        if not raw.strip():
+            sys.exit('Выделите текст и повторите попытку')
         text = raw.decode()
         result = generate(text, args.model, args.instruction) if args.model else clean(text)
         preview(text, result)

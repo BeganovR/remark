@@ -10,6 +10,44 @@ import vocabulary as vocab
 
 
 class Vocabulary(unittest.TestCase):
+    def test_merge_preferences_size_limit(self):
+        def encode(data):
+            return json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+
+        current = {f'a{i:03}': 'я' * 256 for i in range(1000)}
+        incoming = {f'b{i:03}': 'я' * 256 for i in range(1000)}
+        merged = {**current, **incoming}
+        space = (1 << 20) - len(encode({'vocabulary': merged, 'padding': ''}))
+        with tempfile.TemporaryDirectory() as root:
+            prefs = Path(root) / 'remark-linux' / 'preferences.json'
+            prefs.parent.mkdir()
+            backup = prefs.with_suffix('.json.bak')
+            previous = b'{"vocabulary":{}}'
+            source = Path(root) / 'import.json'
+            source.write_bytes(encode(incoming))
+            for extra in (1, 0):
+                padding = 'x' * (space + extra)
+                original = encode({'vocabulary': current, 'padding': padding})
+                expected = encode({'vocabulary': merged, 'padding': padding})
+                prefs.write_bytes(original)
+                backup.write_bytes(previous)
+                for flags in ([], ['--apply']):
+                    with self.subTest(extra=extra, flags=flags):
+                        result = subprocess.run(
+                            [sys.executable, vocab.__file__, '--merge', str(source), *flags],
+                            env=dict(os.environ, XDG_CONFIG_HOME=root), capture_output=True, text=True,
+                        )
+                        if extra:
+                            self.assertNotEqual(result.returncode, 0)
+                            self.assertIn('File exceeds 1 MiB', result.stderr)
+                            self.assertNotIn('new terms', result.stdout)
+                        else:
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertEqual(result.stdout.strip(), '1000 new terms')
+                        applied = flags and not extra
+                        self.assertEqual(prefs.read_bytes(), expected if applied else original)
+                        self.assertEqual(backup.read_bytes(), original if applied else previous)
+
     def test_merge_duplicate_keys(self):
         with tempfile.TemporaryDirectory() as root:
             prefs = Path(root) / 'remark-linux' / 'preferences.json'

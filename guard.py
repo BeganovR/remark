@@ -32,8 +32,12 @@ def offer(text):
     def run():
         try:
             reply=subprocess.run(['notify-send','-a','Remark','-t','0','-A','copy=Скопировать','Не удалось вставить текст','Нажми «Скопировать», затем используй команду вставки в нужном окне'],capture_output=True,timeout=3600)
-            if reply.stdout.strip()==b'copy':
-                subprocess.run(['wl-copy'],input=text.encode(),check=True,timeout=4)
+            if reply.returncode == 0 and reply.stdout.strip() == b'copy':
+                try:
+                    subprocess.run(['wl-copy'],input=text.encode(),check=True,timeout=4)
+                except (OSError,subprocess.SubprocessError):
+                    subprocess.run(['notify-send','-a','Remark','Не удалось скопировать текст'],timeout=3)
+                    return
                 subprocess.run(['notify-send','-a','Remark','Текст скопирован'],timeout=3)
         except (OSError,subprocess.SubprocessError):
             print('[Remark] Manual copy failed',flush=True)
@@ -45,12 +49,15 @@ def clipboard_ready(injector, text):
         time.sleep(.15)
         return injector._save_clipboard() == text.encode()
     deadline = time.monotonic() + .15
+    expected = text.encode()
     while True:
-        if injector._save_clipboard() == text.encode():
+        if injector._save_clipboard() == expected:
             return True
         if time.monotonic() >= deadline:
             return False
         time.sleep(.01)
+        if time.monotonic() > deadline:
+            return False
 
 
 def paste(injector, text, target):
@@ -63,19 +70,20 @@ def paste(injector, text, target):
 
 
 def _paste(injector, text, target):
-    chord = resolve(injector, target) if target else None
-    if chord is False:
-        return False
     prefs = settings()
     text = format_text(text, (target or {}).get("class"), prefs)
-    apps = prefs.get('apps', {})
-    if (target and prefs.get('context_apps') and isinstance(apps, dict) and
-            apps.get(target.get('class')) != 'literal' and matches(target)):
-        text = join_context(text, field_tail(target, prefs['context_apps']))
     if not text.strip():
         return False
-    if target:
-        remember(text)
+    chord = resolve(injector, target, matches) if target else None
+    if chord is False:
+        return False
+    apps = prefs.get('apps', {})
+    allowed = prefs.get('context_apps')
+    if (target and isinstance(allowed, list) and target.get('class') in allowed and
+            isinstance(apps, dict) and
+            apps.get(target.get('class')) != 'literal' and matches(target)):
+        text = join_context(text, field_tail(target, allowed))
+    remember(text)
     if not chord or not matches(target):
         return offer(text)
     pasted = False
@@ -84,7 +92,7 @@ def _paste(injector, text, target):
         if matches(target) and injector._copy_text_to_clipboard(text):
             try:
                 if (clipboard_ready(injector, text) and matches(target)
-                        and injector._save_clipboard() == text.encode()):
+                        and injector._save_clipboard() == text.encode() and matches(target)):
                     pasted = injector._send_shortcut_hyprland(chord, target['address'])
             finally:
                 # Upstream restores only when the clipboard still contains our text.

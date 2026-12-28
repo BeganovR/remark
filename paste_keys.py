@@ -42,7 +42,7 @@ def kitty_shortcut():
     return None
 
 
-def resolve(injector, target):
+def resolve(injector, target, matches=None):
     chord, _ = injector._resolve_paste_chord(target)
     if chord is False:
         return False
@@ -58,4 +58,6 @@ def resolve(injector, target):
     cfg = injector.config_manager
     if cfg and (cfg.get_setting('paste_mode', None) or cfg.get_setting('shift_paste', None) is not None):
         return chord
+    if matches is not None and not matches(target):
+        return None
     return kitty_shortcut()

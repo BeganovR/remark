@@ -2,6 +2,11 @@
 import sys
 
 
+def _children(item):
+    for index in reversed(range(min(80, item.get_child_count()))):
+        yield item.get_child_at_index(index)
+
+
 def tail(pid):
     import gi
     gi.require_version('Atspi', '2.0')
@@ -10,10 +15,15 @@ def tail(pid):
     root = A.get_desktop(0)
     stack = [root.get_child_at_index(i) for i in range(root.get_child_count())]
     stack = [app for app in stack if app and app.get_process_id() == pid]
-    for _ in range(500):
-        if not stack:
-            break
-        item = stack.pop()
+    stack = [reversed(stack)]
+    remaining = 500
+    while stack and remaining:
+        try:
+            item = next(stack[-1])
+        except StopIteration:
+            stack.pop()
+            continue
+        remaining -= 1
         if not item:
             continue
         state = item.get_state_set()
@@ -23,7 +33,7 @@ def tail(pid):
                 return ''
             pos = item.get_caret_offset()
             return item.get_text(pos-1, pos) if pos > 0 else ''
-        stack.extend(item.get_child_at_index(i) for i in range(min(80, item.get_child_count())))
+        stack.append(_children(item))
     return ''
 
 

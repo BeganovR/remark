@@ -1,3 +1,7 @@
+# 2.3.0
+
+Protect drafts on focus changes, validate vocabulary profiles before export, expire local history entries independently and improve recording recovery
+
 # 2.2.1
 
 Resolve clipboard shortcuts from the current Kitty configuration and offer manual copy when no valid action is found

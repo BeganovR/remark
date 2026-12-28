@@ -50,14 +50,8 @@ def complete_snapshot(snapshots):
     return any(all((folder/name).is_file() for name in files) for folder in snapshots.glob('*'))
 
 
-def sources():
-    try:
-        result = subprocess.run(['pactl','list','short','sources'], capture_output=True,
-                                text=True, timeout=2, check=True)
-        return [row[1] for line in result.stdout.splitlines()
-                if len(row := line.split()) > 1 and not row[1].endswith('.monitor')]
-    except (OSError, subprocess.SubprocessError):
-        return []
+def sources(process):
+    process.start('pactl', ['list', 'short', 'sources'])
 
 
 def desktop(test=None):
@@ -91,6 +85,9 @@ def desktop(test=None):
                 from mac_update import download
                 dest = download(self.folder)
                 self.done.emit('Загружено: ' + dest.name if dest else 'Установлена актуальная версия')
+            except FileExistsError as error:
+                name = Path(error.filename2 or error.filename).name
+                self.done.emit('Файл уже существует: ' + name)
             except (OSError, ValueError, subprocess.SubprocessError):
                 self.done.emit('Проверь сеть, подпись и наличие архива в папке')
 
@@ -109,6 +106,14 @@ def desktop(test=None):
             self.source.addItem('Системный микрофон', None)
             self.refresh = QPushButton('Обновить микрофоны')
             self.refresh.clicked.connect(self.devices)
+            if not MAC:
+                self.poll = QProcess(self)
+                self.poll_timeout = QTimer(self)
+                self.poll_timeout.setSingleShot(True)
+                self.poll_timeout.setTimerType(Qt.TimerType.PreciseTimer)
+                self.poll_timeout.timeout.connect(self.poll.kill)
+                self.poll.finished.connect(self.devices_ready)
+                self.poll.errorOccurred.connect(self.poll_error)
             self.devices()
             self.status = QLabel('Нажми «Запись», чтобы начать')
             self.level = QProgressBar()
@@ -143,10 +148,15 @@ def desktop(test=None):
             for widget in (self.pending, self.recovery, self.copy_recovery, self.dismiss_recovery):
                 box.addWidget(widget)
                 widget.hide()
-            self.copy_recovery.clicked.connect(lambda: app.clipboard().setText(self.recovery.toPlainText()))
+            self.copy_recovery.clicked.connect(lambda: app.clipboard().setText(self.pending.currentData() or ''))
             self.dismiss_recovery.clicked.connect(self.dismiss)
             self.buffer = bytearray()
             self.rec = QProcess(self)
+            self.session = 0
+            self.abort_timer = QTimer(self)
+            self.abort_timer.setSingleShot(True)
+            self.abort_timer.setTimerType(Qt.TimerType.PreciseTimer)
+            self.abort_timer.timeout.connect(self.kill_cancelled)
             self.rec.readyReadStandardOutput.connect(self.collect)
             self.rec.finished.connect(self.finished)
             self.rec.errorOccurred.connect(self.error)
@@ -175,7 +185,7 @@ def desktop(test=None):
 
         def configure(self):
             from preferences import OPTIONS
-            from vocabulary import load, save
+            from vocabulary import PreferencesChanged, import_pairs, load, save
             path = Path(os.getenv('XDG_CONFIG_HOME') or Path.home()/'.config')/'remark-linux'/'preferences.json'
             try:
                 old = load(path) if path.exists() else {}
@@ -183,9 +193,11 @@ def desktop(test=None):
                 dialog.setWindowTitle('Настройки текста')
                 layout = QVBoxLayout(dialog)
                 checks = {}
+                initial = {}
                 for key in ('technical','commands','corrections'):
                     box = QCheckBox(OPTIONS[key])
-                    box.setChecked(old.get(key, key == 'technical') is True)
+                    initial[key] = old.get(key, key == 'technical') is True
+                    box.setChecked(initial[key])
                     checks[key] = box
                     layout.addWidget(box)
                 from PyQt6.QtWidgets import QFileDialog
@@ -197,12 +209,23 @@ def desktop(test=None):
                         if not name:
                             return
                         if receive:
-                            merged = import_profile(old, load(Path(name)))
-                            if QMessageBox.question(dialog, 'Импорт', 'Применить параметры текста и объединить словари?') == QMessageBox.StandardButton.Yes:
+                            merged = import_profile(old, load(Path(name), object_pairs_hook=import_pairs))
+                            lost = [
+                                box.text() for key, box in checks.items()
+                                if box.isChecked() != initial[key]
+                                and merged.get(key, initial[key]) is not box.isChecked()
+                            ]
+                            message = 'Применить параметры текста и объединить словари?'
+                            if lost:
+                                message += '\n\nБудут сброшены несохранённые изменения: ' + ', '.join(lost)
+                            buttons = QMessageBox.StandardButton
+                            if QMessageBox.question(dialog, 'Импорт', message, buttons.Yes | buttons.No, buttons.No) == buttons.Yes:
                                 save(path, merged, old)
                                 dialog.reject()
                         else:
                             write(Path(name), export_profile(dict(old, **{k:b.isChecked() for k,b in checks.items()})))
+                    except PreferencesChanged:
+                        QMessageBox.warning(dialog, 'Импорт', 'Настройки изменены в другом окне. Открой настройки заново')
                     except (ValueError, OSError):
                         QMessageBox.warning(dialog, 'Профиль', 'Проверь формат, конфликты словаря или выбери новое имя файла')
                 for receive, title in enumerate(('Экспорт настроек текста и словаря', 'Импорт профиля')):
@@ -254,17 +277,38 @@ def desktop(test=None):
             self.status.setText('Модель загружена' if not code else 'Загрузка не удалась, проверь сеть и повтори')
 
         def devices(self):
+            if MAC:
+                from mac_audio import inputs
+                self.set_devices(inputs())
+            elif self.poll.state() == QProcess.ProcessState.NotRunning:
+                self.poll_timeout.start(2000)
+                sources(self.poll)
+
+        def poll_error(self, code):
+            if code == QProcess.ProcessError.FailedToStart:
+                self.poll_timeout.stop()
+                self.set_devices([])
+
+        def devices_ready(self, code, status):
+            self.poll_timeout.stop()
+            output = bytes(self.poll.readAllStandardOutput()).decode(errors='replace')
+            names = []
+            if status == QProcess.ExitStatus.NormalExit and code == 0:
+                for line in output.splitlines():
+                    row = line.split()
+                    if len(row) > 1 and not row[1].endswith('.monitor'):
+                        names.append((row[1], row[1]))
+            self.set_devices(names)
+
+        def set_devices(self, devices):
+            if not self.source.isEnabled():
+                return
             selected = self.source.currentData()
             self.source.clear()
             self.source.addItem('Системный микрофон', None)
-            if MAC:
-                from mac_audio import inputs
-                for ident, label in inputs():
-                    self.source.addItem(label, ident)
-            else:
-                for name in sources():
-                    self.source.addItem(name, name)
-            self.source.setCurrentIndex(max(0,self.source.findData(selected)))
+            for ident, label in devices:
+                self.source.addItem(label, ident)
+            self.source.setCurrentIndex(max(0, self.source.findData(selected)))
 
         def error(self, code):
             if code == QProcess.ProcessError.FailedToStart:
@@ -287,6 +331,9 @@ def desktop(test=None):
                 self.discard = True
                 self.rec.kill()
                 self.rec.waitForFinished(1000)
+            if not MAC and self.poll.state() != QProcess.ProcessState.NotRunning:
+                self.poll.kill()
+                self.poll.waitForFinished(1000)
             event.accept()
 
         def reset(self):
@@ -324,6 +371,7 @@ def desktop(test=None):
                     self.mic.begin()
                 return
             self.begin_recording()
+            self.session += 1
             args = ['--raw','--format=s16le','--channels=1','--rate=16000','--latency-msec=50']
             if self.source.currentData():
                 args.append('--device='+self.source.currentData())
@@ -343,29 +391,44 @@ def desktop(test=None):
             self.requested = True
             self.record.setEnabled(False)
             if self.mic:
-                if not self.discard:
-                    self.mic.read()
-                self.mic.end()
-                self.finished()
+                self.mic.finish()
             else:
+                if not self.abort_timer.isActive():
+                    self.cancelled_session = self.session
+                    self.abort_timer.start(1000)
                 self.rec.terminate()
 
         def abort(self):
-            if self.cancel.isEnabled():
+            if self.mic and self.mic.pending is not None:
+                self.mic.end()
+                self.cancel.setEnabled(False)
+                return
+            if self.cancel.isEnabled() and not self.discard:
                 self.discard = True
                 self.stop()
 
-        def finished(self, *_):
+        def kill_cancelled(self):
+            if self.session == self.cancelled_session and self.rec.state() != QProcess.ProcessState.NotRunning:
+                self.rec.kill()
+
+        def finished(self, *_, interrupted=False):
+            # The last collect can call stop() when it reaches LIMIT.
+            unexpected_exit = interrupted or (not self.mic and not self.requested)
             if not self.mic:
                 self.collect()
+                self.abort_timer.stop()
             self.reset()
-            if self.discard or not self.requested or len(self.buffer)<3200:
+            if self.discard or (self.mic and not self.requested and not interrupted) or len(self.buffer)<3200:
                 if self.hold:
                     self.hold.clear()
                 self.buffer.clear()
                 self.status.setText('Запись отменена' if self.discard else 'Нет сигнала, проверь микрофон')
                 return
-            self.decode.raw = bytes(self.buffer[:min(LIMIT,len(self.buffer)//2*2)])
+            if unexpected_exit and self.hold:
+                self.hold.clear()
+            size = min(LIMIT, len(self.buffer) // 2 * 2)
+            with memoryview(self.buffer) as audio, audio[:size] as pcm:
+                self.decode.raw = bytes(pcm)
             self.buffer.clear()
             self.status.setText('Распознавание')
             self.record.setEnabled(False)
@@ -373,8 +436,19 @@ def desktop(test=None):
 
         def dismiss(self):
             self.pending.removeItem(self.pending.currentIndex())
-            if self.pending.count():
+            count = self.pending.count()
+            if count:
                 self.recovery.setPlainText(self.pending.currentData())
+                if 11 <= count % 100 <= 14:
+                    noun = 'диктовок'
+                elif count % 10 == 1:
+                    noun = 'диктовка'
+                elif 2 <= count % 10 <= 4:
+                    noun = 'диктовки'
+                else:
+                    noun = 'диктовок'
+                verb = 'Осталась' if noun == 'диктовка' else 'Осталось'
+                self.status.setText(f'{verb} {count} {noun}')
                 return
             self.recovery.clear()
             for widget in (self.pending, self.recovery, self.copy_recovery, self.dismiss_recovery):
@@ -383,7 +457,13 @@ def desktop(test=None):
 
         def recover(self, text):
             from datetime import datetime
-            self.pending.addItem(datetime.now().strftime('Диктовка %H:%M:%S'), text)
+            base = datetime.now().strftime('Диктовка %H:%M:%S')
+            label = base
+            number = 2
+            while self.pending.findText(label) >= 0:
+                label = f'{base} ({number})'
+                number += 1
+            self.pending.addItem(label, text)
             self.pending.setCurrentIndex(self.pending.count()-1)
             for widget in (self.pending, self.recovery, self.copy_recovery, self.dismiss_recovery):
                 widget.show()

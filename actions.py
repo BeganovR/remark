@@ -26,6 +26,12 @@ def cancel():
         os.close(fd)
 
 
+def _now():
+    if hasattr(time, 'CLOCK_BOOTTIME'):
+        return time.clock_gettime(time.CLOCK_BOOTTIME)
+    return time.monotonic()
+
+
 class Replay:
     def __init__(self):
         self.lock = threading.Lock()
@@ -46,14 +52,18 @@ class Replay:
         if len(audio) > 60*rate:
             return
         with self.lock:
-            self.data = (time.monotonic()+seconds, audio.copy(), rate)
+            self.data = (_now()+seconds, audio.copy(), rate)
             self.timer = threading.Timer(seconds, self.expire)
             self.timer.daemon = True
-            self.timer.start()
+            try:
+                self.timer.start()
+            except RuntimeError:
+                self.data = None
+                self.timer = None
 
     def expire(self):
         with self.lock:
-            if self.data and self.data[0] <= time.monotonic():
+            if self.data and self.data[0] <= _now():
                 self.data = None
 
     def serve(self):
@@ -80,13 +90,20 @@ class Replay:
                         continue
                     if command != b'replay':
                         continue
-                    self.expire()
-                    with self.lock:
-                        if self.data:
-                            _, audio, rate = self.data
-                            conn.sendall(rate.to_bytes(4, 'big') + audio.astype('<f4').tobytes())
+                    self._send_replay(conn)
                 except OSError:
                     pass
+
+    def _send_replay(self, conn):
+        self.expire()
+        with self.lock:
+            if self.data:
+                deadline, audio, rate = self.data
+                packet = rate.to_bytes(4, 'big') + audio.astype('<f4').tobytes()
+                if deadline <= _now():
+                    self.data = None
+                    return
+                conn.sendall(packet)
 
 
 recent = Replay()
@@ -115,6 +132,7 @@ def replay(model):
         raise SystemExit('No recent recording')
     engine = onnx_asr.load_model(model, quantization='int8')
     text = engine.recognize(np.frombuffer(data[4:], dtype='<f4'), sample_rate=int.from_bytes(data[:4], 'big'))
+    del data
     if text and subprocess.run(['zenity','--text-info','--title=Remark','--ok-label=Скопировать'],
                                input=text.encode()).returncode == 0:
         subprocess.run(['wl-copy'], input=text.encode(), check=True)

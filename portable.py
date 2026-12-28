@@ -1,12 +1,12 @@
 """Shared, explicitly exported preferences and local audio indicator."""
-from vocabulary import merge, validate
+from vocabulary import merge
 
 KEYS = ('technical', 'commands', 'corrections')
 
 
 def export_profile(config):
     flags = {k: config[k] for k in KEYS if type(config.get(k)) is bool}
-    return {'version': 1, 'options': flags, 'vocabulary': validate(config.get('vocabulary', {}))}
+    return {'version': 1, 'options': flags, 'vocabulary': merge({}, config.get('vocabulary', {}))}
 
 
 def import_profile(config, profile):

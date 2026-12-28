@@ -18,16 +18,20 @@ def read(path):
         return ''
 
 
+def mic_error_remaining(path):
+    try:
+        age = time.time() - (path / '.mic_zero_volume').stat().st_mtime
+    except OSError:
+        return 0
+    return 5 - age if 0 <= age < 5 else 0
+
+
 def sample(path):
     state = read(path / 'visualizer_state')
     if state not in ('recording', 'processing'):
         state = 'recording' if read(path / 'recording_status').lower() == 'true' else 'idle'
-    if state == 'idle':
-        try:
-            if 0 <= time.time() - (path / '.mic_zero_volume').stat().st_mtime < 5:
-                state = 'mic_error'
-        except OSError:
-            pass
+    if state == 'idle' and mic_error_remaining(path):
+        state = 'mic_error'
     level = 0.
     bars = []
     if state == "recording":
@@ -68,10 +72,10 @@ class IdleWatch:
                     self.fd, os.fsencode(self.path), 0x0f88) < 0:
                 self.close()
 
-    def wait(self):
+    def wait(self, timeout=1):
         if self.fd < 0:
-            time.sleep(.1)
-        elif select.select([self.fd], [], [], 1)[0]:
+            time.sleep(min(.1, timeout))
+        elif select.select([self.fd], [], [], timeout)[0]:
             self.close()
 
 
@@ -111,6 +115,10 @@ def run(path, simulated=False):
             previous = frame
         if not simulated and frame['phase'] == 'idle':
             watch.wait()
+        elif not simulated and frame['phase'] == 'mic_error':
+            remaining = mic_error_remaining(path)
+            if remaining > 0:
+                watch.wait(min(1, remaining))
         else:
             time.sleep(1/30)
     assert seen == {'recording', 'processing', 'idle'}

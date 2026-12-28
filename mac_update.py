@@ -1,6 +1,8 @@
 """Download a newer Mac archive only. Never unpack or execute downloaded code."""
 from pathlib import Path
 import hashlib
+import errno
+import os
 import re
 import subprocess
 import tempfile
@@ -31,15 +33,18 @@ def download(folder, root=None):
         if version(new) <= version((root/'VERSION').read_text().strip()):
             return None
         name = f'Remark-Desktop-{new}-macOS-arm64.zip'
-        for item in ('SHA256SUMS','SHA256SUMS.sig',name):
+        dest = Path(folder)/name
+        if os.path.lexists(dest):
+            raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(dest))
+        for item in ('SHA256SUMS','SHA256SUMS.sig'):
             fetch(f'{BASE}/download/v{new}/{item}', d/item)
         with (d/'SHA256SUMS').open('rb') as signed:
             subprocess.run(['/usr/bin/ssh-keygen','-Y','verify','-I','release','-f',str(root/'allowed_signers'),
                 '-n','remark-linux-'+new,'-s',str(d/'SHA256SUMS.sig')],stdin=signed,check=True,timeout=10)
+        fetch(f'{BASE}/download/v{new}/{name}', d/name)
         with (d/name).open('rb') as archive:
             digest = hashlib.file_digest(archive,'sha256').hexdigest()
         if f'{digest}  {name}' not in (d/'SHA256SUMS').read_text().splitlines():
             raise ValueError('Unexpected archive')
-        dest = Path(folder)/name
         dest.hardlink_to(d/name)
         return dest

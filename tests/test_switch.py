@@ -22,8 +22,12 @@ esac
 ''')
             mock.chmod(0o700)
             (p/'sleep').symlink_to('/usr/bin/true')
-            def run(v):
-                return subprocess.run(['./switch',v],env=env,capture_output=True).returncode
+            def run(v, *, expect_failure=False):
+                result = subprocess.run(['./switch', v], env=env, capture_output=True, text=True)
+                if expect_failure:
+                    self.assertNotEqual(result.returncode, 0)
+                else:
+                    self.assertEqual(result.returncode, 0, f'switch {v}: {result.stderr}')
             for version in ('0.9.0', '1.0.0'):
                 build = p/'remark-linux/releases'/version
                 (build/'bin').mkdir(parents=True)
@@ -31,15 +35,15 @@ esac
                 (build/'bin/hyprwhspr').symlink_to('/usr/bin/true')
                 (build/'panel/shell.qml').touch()
                 (build/'VERSION').write_text(version)
-            self.assertEqual(run('0.9.0'), 0)
+            run('0.9.0')
             (p/'fail').touch()
-            self.assertNotEqual(run('1.0.0'), 0)
+            run('1.0.0', expect_failure=True)
             for f in (p/'systemd').rglob('*.conf'):
                 self.assertIn('0.9.0',f.read_text())
             (p/'hyprwhspr').mkdir()
             (p/'hyprwhspr/recording_status').write_text('true')
-            self.assertNotEqual(run('1.0.0'), 0)
+            run('1.0.0', expect_failure=True)
             (p/'hyprwhspr/recording_status').write_text('false')
-            self.assertEqual(run('1.0.0'), 0)
-            self.assertEqual(run('original'),0)
+            run('1.0.0')
+            run('original')
             self.assertFalse(list((p/'systemd').rglob('*.conf')))
