@@ -1,17 +1,36 @@
 """Transfer vocabulary only, never application settings or history."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
+
+if os.name == 'nt':
+    import msvcrt
+else:
+    import fcntl
 
 
-def load(path):
-    if path.stat().st_size > 1048576:
+MAX_FILE_BYTES = 1 << 20
+
+
+def import_pairs(pairs):
+    words = {}
+    for key, value in pairs:
+        if key in words and not same_preferences(words[key], value):
+            raise ValueError('Conflict: review vocabulary before importing')
+        words[key] = value
+    return words
+
+
+def load(path, *, object_pairs_hook=None):
+    if path.stat().st_size > MAX_FILE_BYTES:
         raise ValueError('File exceeds 1 MiB')
-    data = json.loads(path.read_text(encoding='utf-8'))
+    data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=object_pairs_hook)
     if not isinstance(data, dict):
         raise ValueError('Expected an object')
     return data
@@ -28,7 +47,7 @@ def validate(data):
 
 
 def merge(current, incoming):
-    known = {key.lower(): value for key, value in validate(current).items()}
+    known = import_pairs((key.lower(), value) for key, value in validate(current).items())
     result = dict(current)
     for key, value in validate(incoming).items():
         if key.lower() in known:
@@ -40,9 +59,17 @@ def merge(current, incoming):
     return validate(result)
 
 
+def serialize(data):
+    payload = json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    if len(payload) > MAX_FILE_BYTES:
+        raise ValueError('File exceeds 1 MiB')
+    return payload
+
+
 def write(path, data):
-    with path.open('x', encoding='utf-8') as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    payload = serialize(data)
+    with path.open('xb') as f:
+        f.write(payload)
 
 
 def send(words, peer):
@@ -78,20 +105,61 @@ def suggest(old, corrected):
     return validate({pair[0]: pair[1]})
 
 
+@contextmanager
+def preferences_lock(path):
+    # The preferences inode changes on replace. Keep the lock file stable.
+    with path.with_name(path.name + '.lock').open('a+b') as lock:
+        lock.seek(0)
+        deadline = time.monotonic() + 1
+        while True:
+            try:
+                if os.name == 'nt':
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except (BlockingIOError, PermissionError) as error:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError('Preferences busy, try again') from error
+                time.sleep(0.025)
+        yield
+
+
+def same_preferences(left, right):
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(
+            same_preferences(value, right[key]) for key, value in left.items()
+        )
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(
+            same_preferences(a, b) for a, b in zip(left, right)
+        )
+    # JSON booleans are distinct from numbers, even though True == 1 in Python.
+    if isinstance(left, bool) or isinstance(right, bool):
+        return left is right
+    return left == right
+
+
+class PreferencesChanged(ValueError):
+    pass
+
+
 def save(path, data, original):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=path.parent) as d:
         tmp = Path(d)/'preferences.json'
         write(tmp, data)
         load(tmp)
-        if (load(path) if path.exists() else {}) != original:
-            raise ValueError('Preferences changed, reopen settings')
-        if path.exists():
-            backup = path.with_suffix('.json.bak')
-            copy = Path(d)/'backup'
-            write(copy, original)
-            copy.replace(backup)
-        tmp.replace(path)
+        with preferences_lock(path):
+            current = load(path, object_pairs_hook=import_pairs) if path.exists() else {}
+            if not same_preferences(current, original):
+                raise PreferencesChanged('Preferences changed, reopen settings')
+            if path.exists():
+                backup = path.with_suffix('.json.bak')
+                copy = Path(d)/'backup'
+                write(copy, original)
+                copy.replace(backup)
+            tmp.replace(path)
 
 
 def main():
@@ -104,7 +172,8 @@ def main():
     parser.add_argument('--apply', action='store_true')
     args = parser.parse_args()
     path = Path(os.getenv('XDG_CONFIG_HOME') or Path.home()/'.config')/'remark-linux'/'preferences.json'
-    data = load(path) if path.exists() else {}
+    hook = import_pairs if args.merge else None
+    data = load(path, object_pairs_hook=hook) if path.exists() else {}
     words = validate(data.get('vocabulary', {}))
     if args.send:
         print(f'{len(words)} terms for {args.send}')
@@ -121,11 +190,14 @@ def main():
         if not args.apply or input('Save? [y/N] ') != 'y':
             return
     else:
-        incoming = load(args.merge)
+        incoming = load(args.merge, object_pairs_hook=import_pairs)
     result = merge(words, incoming)
-    print(f'{len(result)-len(words)} new terms')
+    updated = dict(data, vocabulary=result)
     if args.apply and result != words:
-        save(path, dict(data, vocabulary=result), data)
+        save(path, updated, data)
+    else:
+        serialize(updated)
+    print(f'{len(result)-len(words)} new terms')
 
 
 if __name__ == '__main__':

@@ -36,8 +36,15 @@ def offer(text):
     def run():
         try:
             reply=subprocess.run(['notify-send','-a','Remark','-t','0','-A','copy=Скопировать','Не удалось вставить текст','Нажми «Скопировать», затем используй команду вставки в нужном окне'],capture_output=True,timeout=3600)
-            if reply.stdout.strip()==b'copy':
-                subprocess.run(['wl-copy'],input=text.encode(),check=True,timeout=4)
+            if reply.returncode != 0:
+                print(f'[Remark] notify-send exited with code {reply.returncode}', flush=True)
+                return
+            if reply.stdout.strip() == b'copy':
+                try:
+                    subprocess.run(['wl-copy'],input=text.encode(),check=True,timeout=4)
+                except (OSError,subprocess.SubprocessError):
+                    subprocess.run(['notify-send','-a','Remark','Не удалось скопировать текст'],timeout=3)
+                    return
                 subprocess.run(['notify-send','-a','Remark','Текст скопирован'],timeout=3)
         except (OSError,subprocess.SubprocessError):
             print('[Remark] Manual copy failed',flush=True)
@@ -47,14 +54,17 @@ def offer(text):
 def clipboard_ready(injector, text):
     if os.getenv('REMARK_FAST_PASTE') != '1':
         time.sleep(.15)
-        return True
+        return injector._save_clipboard() == text.encode()
     deadline = time.monotonic() + .15
+    expected = text.encode()
     while True:
-        if injector._save_clipboard() == text.encode():
+        if injector._save_clipboard() == expected:
             return True
         if time.monotonic() >= deadline:
             return False
         time.sleep(.01)
+        if time.monotonic() > deadline:
+            return False
 
 
 def paste(injector, text, target):
@@ -67,34 +77,40 @@ def paste(injector, text, target):
 
 
 def _paste(injector, text, target):
-    if not target:
-        return offer(text)
-    chord=resolve(injector, target)
-    if chord is False:
-        return False
     prefs = settings()
-    scope = (target.get('pid'), target.get('address'))
-    use_terms = technical_enabled(target.get('class'), prefs)
-    recent = _topics.active(scope if use_terms else None)
-    text = format_text(text, target.get('class'), prefs, recent=recent)
-    apps = prefs.get('apps', {})
-    if (prefs.get('context_apps') and isinstance(apps, dict) and
-            apps.get(target.get('class')) != 'literal' and matches(target)):
-        text = join_context(text, field_tail(target, prefs['context_apps']))
+    app = (target or {}).get('class')
+    use_terms = technical_enabled(app, prefs)
+    scope = (target.get('pid'), target.get('address')) if target and use_terms else None
+    recent = _topics.active(scope)
+    text = format_text(text, app, prefs, recent=recent)
     if not text.strip():
         return False
+    chord = resolve(injector, target, matches) if target else None
+    if chord is False:
+        return False
+    apps = prefs.get('apps', {})
+    allowed = prefs.get('context_apps')
+    if (target and isinstance(allowed, list) and target.get('class') in allowed and
+            isinstance(apps, dict) and
+            apps.get(target.get('class')) != 'literal' and matches(target)):
+        text = join_context(text, field_tail(target, allowed))
     remember(text)
     if not chord or not matches(target):
         return offer(text)
-    saved=injector._save_clipboard()
-    if not matches(target) or not injector._copy_text_to_clipboard(text):
-        return offer(text)
-    pasted=False
+    pasted = False
     try:
-        if clipboard_ready(injector, text) and matches(target):
-            pasted=injector._send_shortcut_hyprland(chord,target['address'])
-            if pasted and use_terms:
-                _topics.note(scope, text)
-    finally:
-        injector._restore_clipboard(saved,injected=text.encode(),delay=5 if pasted else 0)
+        saved = injector._save_clipboard()
+        if matches(target) and injector._copy_text_to_clipboard(text):
+            try:
+                if (clipboard_ready(injector, text) and matches(target)
+                        and injector._save_clipboard() == text.encode() and matches(target)):
+                    pasted = injector._send_shortcut_hyprland(chord, target['address'])
+            finally:
+                # Upstream restores only when the clipboard still contains our text.
+                injector._restore_clipboard(saved, injected=text.encode(), delay=5 if pasted else 0)
+    except (OSError, subprocess.SubprocessError, RuntimeError):
+        # Never retry a dispatch or disclose the text in diagnostics.
+        print('[Remark] Clipboard or dispatch failed', flush=True)
+    if pasted and use_terms:
+        _topics.note(scope, text)
     return pasted or offer(text)

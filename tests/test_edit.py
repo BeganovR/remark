@@ -1,9 +1,128 @@
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
 import unittest
 from unittest.mock import patch
 import edit_selection as edit
 
 
 class Editing(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'posix', 'Requires PATH-only command lookup')
+    def test_missing_wl_paste(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for args in ([], ['--model', 'test']):
+                with self.subTest(args=args):
+                    result = subprocess.run(
+                        [sys.executable, str(Path(edit.__file__).resolve()), *args],
+                        cwd=directory, env={'PATH': directory},
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stderr, 'Команда wl-paste не найдена. Проверьте установку wl-clipboard и PATH\n')
+
+    @unittest.skipUnless(os.name == 'posix', 'Requires executable scripts on PATH')
+    def test_selection_timeout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paste = Path(directory) / 'wl-paste'
+            paste.write_text(
+                f'#!{sys.executable}\nimport time\ntime.sleep(5)\nprint("synthetic")\n'
+            )
+            paste.chmod(0o700)
+            script = (
+                'import edit_selection as edit\n'
+                'def unexpected(*args): raise AssertionError("Unexpected generation or preview")\n'
+                'edit.generate = edit.preview = unexpected\n'
+                'edit.main()'
+            )
+            for args in ([], ['--model', 'test']):
+                with self.subTest(args=args):
+                    start = time.monotonic()
+                    result = subprocess.run(
+                        [sys.executable, '-c', script, *args], cwd=directory,
+                        env={'PATH': directory, 'PYTHONPATH': str(Path(edit.__file__).resolve().parent)},
+                        capture_output=True, text=True, timeout=8,
+                    )
+                    elapsed = time.monotonic() - start
+                    self.assertGreaterEqual(elapsed, 2.9)
+                    self.assertLess(elapsed, 5)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stderr, 'За 3 секунды не удалось прочитать выделение. Выделите текст ещё раз и повторите попытку\n')
+
+    @patch('sys.argv', ['edit_selection.py'])
+    @patch('edit_selection.subprocess.check_output', return_value=b'synthetic')
+    @patch('edit_selection.preview', side_effect=FileNotFoundError)
+    def test_missing_preview_dependency(self, preview, read):
+        with self.assertRaises(SystemExit) as error:
+            edit.main()
+        preview.assert_called_once_with('synthetic', 'synthetic')
+        self.assertEqual(error.exception.code, 'Check the text selection and optional local model')
+
+    @unittest.skipUnless(os.name == 'posix', 'Requires a shell script on PATH')
+    def test_selection_errors(self):
+        hint = 'Выделите текст и повторите попытку'
+        cases = [
+            ('', 0, hint),
+            ('  \n', 0, hint),
+        ]
+        for code in (1, 7):
+            cases.append((
+                'synthetic selection', code,
+                f'Не удалось прочитать выделение (wl-paste, код {code}). '
+                'Выделите текст ещё раз и повторите попытку',
+            ))
+        with tempfile.TemporaryDirectory() as directory:
+            paste = Path(directory) / 'wl-paste'
+            paste.write_text(
+                '#!/bin/sh\n'
+                'echo "$@" > called\n'
+                'printf "%s" "$SELECTION"\n'
+                'exit "$STATUS"\n'
+            )
+            paste.chmod(0o700)
+            script = (
+                'import edit_selection as edit\n'
+                'def unexpected_preview(*args): raise AssertionError("preview called")\n'
+                'edit.preview = unexpected_preview\n'
+                'edit.main()'
+            )
+            for selection, status, message in cases:
+                with self.subTest(selection=selection, status=status):
+                    marker = Path(directory) / 'called'
+                    marker.unlink(missing_ok=True)
+                    result = subprocess.run(
+                        [sys.executable, '-c', script], cwd=directory,
+                        env={'PATH': directory, 'PYTHONPATH': str(Path(edit.__file__).parent),
+                             'SELECTION': selection, 'STATUS': str(status)},
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(marker.read_text(), '--primary --no-newline --type text\n')
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stderr, message + '\n')
+
+    @patch('sys.argv', ['edit_selection.py'])
+    @patch('edit_selection.subprocess.check_output')
+    @patch('edit_selection.preview')
+    def test_selection_byte_limit(self, preview, read):
+        for text in ('a' * 32768, 'я' * 16384):
+            with self.subTest(character=text[0]):
+                preview.reset_mock()
+                read.return_value = text.encode() + b'a'
+                with self.assertRaises(SystemExit) as error:
+                    edit.main()
+                self.assertNotEqual(error.exception.code, 0)
+                preview.assert_not_called()
+                message = str(error.exception).lower()
+                self.assertIn('32768 bytes', message)
+                self.assertIn('shorten', message)
+                self.assertNotIn('model', message)
+
+                read.return_value = text.encode()
+                edit.main()
+                preview.assert_called_once_with(text, text)
+
     def test_cleanup(self):
         self.assertEqual(edit.clean('Привет привет , друг!\nДа да'), 'Привет, друг!\nДа')
 

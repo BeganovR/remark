@@ -70,6 +70,7 @@ class TechnicalVocabulary(unittest.TestCase):
         target = {'address': '0x123', 'pid': 12, 'class': 'test-editor'}
         injector = MagicMock()
         injector._resolve_paste_chord.return_value = ('ctrl+v', None)
+        injector._save_clipboard.side_effect = [b'old', b'Python', b'Python'] * 2
         with patch.object(guard, 'focused', return_value=target):
             for ok in (False, True):
                 injector._send_shortcut_hyprland.return_value = ok

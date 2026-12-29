@@ -12,18 +12,26 @@ class Capture:
         self.window = window
         self.source = self.stream = None
         self.permission = QMicrophonePermission()
+        self.pending = None
 
     def begin(self):
         app = QCoreApplication.instance()
         status = app.checkPermission(self.permission)
         if status == Qt.PermissionStatus.Undetermined:
             self.window.record.setEnabled(False)
-            app.requestPermission(self.permission, self.authorized)
+            self.window.cancel.setEnabled(True)
+            self.pending = request = object()
+            app.requestPermission(self.permission, lambda permission: self.authorized(permission, request))
         else:
-            self.authorized(self.permission)
+            self.pending = None
+            self.authorized(self.permission, None)
 
-    def authorized(self, permission):
+    def authorized(self, permission, request):
+        if request is not self.pending:
+            return
+        self.pending = None
         w = self.window
+        w.cancel.setEnabled(False)
         w.record.setEnabled(True)
         if QCoreApplication.instance().checkPermission(permission) != Qt.PermissionStatus.Granted:
             w.status.setText('Разреши доступ: Настройки системы → Конфиденциальность → Микрофон')
@@ -43,20 +51,41 @@ class Capture:
         if not self.stream or self.source.error() != QAudio.Error.NoError:
             self.failed()
             return
-        self.stream.readyRead.connect(self.read)
-        self.source.stateChanged.connect(self.state)
+        stream = self.stream
+        stream.readyRead.connect(lambda: self.read() if self.stream is stream else None)
+        source = self.source
+        source.stateChanged.connect(lambda state: self.state(source, state))
+        if self.source.state() == QAudio.State.StoppedState:
+            self.failed()
+            return
         w.begin_recording()
 
-    def state(self, state):
-        if self.source and state == QAudio.State.StoppedState:
-            device = self.source
-            QTimer.singleShot(0, lambda: self.failed() if self.source is device else None)
+    def state(self, source, state):
+        if self.source is source and state == QAudio.State.StoppedState:
+            QTimer.singleShot(0, lambda: self.interrupted() if self.source is source else None)
+
+    def interrupted(self):
+        self.end()
+        self.window.finished(interrupted=True)
 
     def read(self):
-        if self.stream:
+        if self.stream and self.source.state() != QAudio.State.StoppedState:
             self.window.consume(bytes(self.stream.readAll()))
 
+    def finish(self):
+        if self.source and self.source.state() == QAudio.State.StoppedState:
+            self.interrupted()
+            return
+        if not self.window.discard:
+            self.read()
+        self.end()
+        self.window.finished()
+
     def end(self):
+        if self.pending is not None:
+            self.pending = None
+            self.window.record.setEnabled(True)
+            self.window.cancel.setEnabled(False)
         source, self.source = self.source, None
         if source:
             self.stream = None
