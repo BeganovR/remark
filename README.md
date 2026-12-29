@@ -101,7 +101,9 @@ To add a shared name, edit `technical-ru.txt` (`Name|spoken form|another form`).
 
 ## Spoken edits
 
-Add `"commands": true` to preferences for «ремарк новый абзац», «ремарк с большой буквы слово» or «ремарк удали последнее предложение». The last command removes only the preceding sentence from the current utterance, never existing document text. Set `"corrections": true` separately to collapse a repeated preposition pattern such as «в пятницу, ой, в четверг». Disable both for verbatim dictation. Avoid command mode for shells. Undo inserted text using the target editor's undo function
+Recognition placeholders (`<unk>`) are discarded before formatting, including in literal mode. Missing words are not guessed. The built-in dictionary matches explicit aliases, not phonetic lookalikes: «постоянно» and «класть» stay Russian, while «постман» maps to `Postman` when technical names are enabled.
+
+Add `"commands": true` to preferences for «ремарк новый абзац», «ремарк с большой буквы слово» or «ремарк удали последнее предложение». The last command removes only the preceding sentence from the current utterance, never existing document text. Set `"corrections": true` separately to collapse a repeated preposition pattern such as «в пятницу, ой, в четверг». This also handles short explicit restarts in the same take: «Можешь открыть. Ой, не так. Можешь сохранить?» → «Можешь сохранить?» and «Я хочу, чтобы было два, нет, нет, не так, чтобы было три» → «Я хочу, чтобы было три». It does not interpret a bare «нет» as a deletion. Disable both for verbatim dictation. Avoid command mode for shells. Undo inserted text using the target editor's undo function
 
 ## Optional history
 

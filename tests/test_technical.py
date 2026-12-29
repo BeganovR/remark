@@ -26,6 +26,12 @@ class TechnicalVocabulary(unittest.TestCase):
         self.assertEqual(self.render('гитхаб ремарк новый абзац докер', commands=True),
                          'GitHub\n\nDocker')
 
+    def test_no_phonetic_guesses(self):
+        self.assertEqual(self.render('Я постоянно использую постман.'), 'Я постоянно использую Postman.')
+        self.assertEqual(self.render('Куда класть конфиг каэлестия?'), 'Куда класть конфиг Caelestia?')
+        for text in ('Постоянная проверка.', 'Просто мне так удобнее.', 'Куда это класть?'):
+            self.assertEqual(self.render(text), text)
+
     def test_no_technical_changes(self):
         for text in ('«открой гитхаб»', 'https://example.org/гитхаб', 'git status # гитхаб',
                      'ssh user@example.org', '`гитхаб`', 'Дословно: гитхаб', 'путь /tmp/гитхаб'):
